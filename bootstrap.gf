@@ -20,6 +20,9 @@ ts idx = 0
 ts elno = 0
 ts pdepth = 0
 ts estop = 0
+00 查全用：命中索引+1（0 表示没找到）
+ts allhit = 0
+ts allidx = 0
 
 tf bittab[20000]
 tf lentab[20000]
@@ -230,6 +233,10 @@ tt sametok 01 k , j 02 08
     q = gettok 01 j 02
     p = 01 buf 02 ht p
     q = 01 buf 02 ht q
+    same = 0
+    00 长度必须相等：否则 t 会命中 tstack（只比到短的那个名字的长度就停）
+    t = getlen 01 j 02
+    lr 01 t 02 == 01 L1 02 08
     same = 1
     ll 08
         t = 01 i 02 == L1
@@ -242,6 +249,7 @@ tt sametok 01 k , j 02 08
         p = 01 p 02 ht 1
         q = 01 q 02 ht 1
         i = 01 i 02 ht 1
+    09
     09
     zz same
 09
@@ -276,6 +284,46 @@ tt wnum 01 v 02 08
 
 
     has = 0
+
+    00 十亿位
+    t = 01 v 02 >= 1000000000
+    lr t 08
+        d = 01 v 02 hl 1000000000
+        d = 01 d 02 ht 48
+        putb 01 d 02
+        v = 01 v 02 hf 1000000000
+        has = 1
+    09
+
+    00 亿位
+    t = 01 v 02 >= 100000000
+    lr 01 t hr has 02 08
+        d = 01 v 02 hl 100000000
+        d = 01 d 02 ht 48
+        putb 01 d 02
+        v = 01 v 02 hf 100000000
+        has = 1
+    09
+
+    00 千万位
+    t = 01 v 02 >= 10000000
+    lr 01 t hr has 02 08
+        d = 01 v 02 hl 10000000
+        d = 01 d 02 ht 48
+        putb 01 d 02
+        v = 01 v 02 hf 10000000
+        has = 1
+    09
+
+    00 百万位
+    t = 01 v 02 >= 1000000
+    lr 01 t hr has 02 08
+        d = 01 v 02 hl 1000000
+        d = 01 d 02 ht 48
+        putb 01 d 02
+        v = 01 v 02 hf 1000000
+        has = 1
+    09
 
     00 十万位
     t = 01 v 02 >= 100000
@@ -395,6 +443,9 @@ tt tokis 01 k , s 02 08
         lh a b 08 same = 0 ls 09
         i = 01 i 02 ht 1
     09
+    00 长度必须相等：否则 zz 会命中 zzdone、ts 会命中 tstack
+    t = getlen 01 k 02
+    lh t i 08 same = 0 09
     zz same
 09
 
@@ -509,10 +560,8 @@ tt mgl 01 k 02 08
     09
     zz 0
 09
-00 查全：查全局表，命中返回 索引+1（>0），未命中返回 0
+00 查全局表，命中返回 索引+1（>0），未命中返回 0
 00   返回 索引+1 而非 索引：索引 0 是合法全局，用 0 表示“没找到”才能判断
-ts allhit = 0
-ts allidx = 0
 tt findall 01 k 02 08
     tz j = 0
     tz f2 = 0
@@ -793,6 +842,307 @@ tt twoop 01 op 02 08
 09
 
 00 ─────────────────────────────────────────
+00  语句切分：算出一条语句的结束位置
+00  〖与 outputs/ly2gf/refparse.py 逐条对应，改一处必须同步另一处〗
+00  主循环尾部统一用 i = stmtend(k)，各分支不再各写各的推进
+00  注：判 token 一律用 is1/is2 比字节，不用字符串字面量
+00      因为 gfx 预处理里 03 后紧跟 01/02 会被当成标点而报错
+00 ─────────────────────────────────────────
+
+00 is1(k,b)：token 恰好一个字节且等于 b
+tt is1 01 k , b 02 08
+    tz L = 0
+    tz c = 0
+    L = getlen 01 k 02
+    lr 01 L 02 == 1 08
+        c = bytes 01 k , 0 02
+        lr 01 c 02 == b 08
+            zz 1
+        09
+    09
+    zz 0
+09
+
+00 is2(k,b0,b1)：token 恰好两个字节且等于 b0b1
+tt is2 01 k , b0 , b1 02 08
+    tz L = 0
+    tz c = 0
+    L = getlen 01 k 02
+    lr 01 L 02 == 2 08
+        c = bytes 01 k , 0 02
+        lr 01 c 02 == b0 08
+            c = bytes 01 k , 1 02
+            lr 01 c 02 == b1 08
+                zz 1
+            09
+        09
+    09
+    zz 0
+09
+
+00 mp(k)：k 指 01，返回配对 02 之后的下标
+tt mp 01 k 02 08
+    tz d = 0
+    tz e = 0
+    tz t = 0
+    e = 01 k 02
+    d = 0
+    ll 01 e 02 < 01 cnt 02 08
+        t = is2 01 e , 48 , 49 02
+        lr t 08 d = 01 d 02 ht 1 09
+        t = is2 01 e , 48 , 50 02
+        lr t 08
+            d = 01 d 02 hz 1
+            lr 01 d 02 == 0 08
+                e = 01 e 02 ht 1
+                ls
+            09
+        09
+        e = 01 e 02 ht 1
+    09
+    zz e
+09
+
+00 mb(k)：k 指 [，返回配对 ] 之后的下标
+tt mb 01 k 02 08
+    tz d = 0
+    tz e = 0
+    tz t = 0
+    e = 01 k 02
+    d = 0
+    ll 01 e 02 < 01 cnt 02 08
+        t = is1 01 e , 91 02
+        lr t 08 d = 01 d 02 ht 1 09
+        t = is1 01 e , 93 02
+        lr t 08
+            d = 01 d 02 hz 1
+            lr 01 d 02 == 0 08
+                e = 01 e 02 ht 1
+                ls
+            09
+        09
+        e = 01 e 02 ht 1
+    09
+    zz e
+09
+
+00 u08(k)：找同层的 08（跳过括号内），返回它之后的下标
+tt u08 01 k 02 08
+    tz e = 0
+    tz t = 0
+    e = 01 k 02
+    ll 01 e 02 < 01 cnt 02 08
+        t = is2 01 e , 48 , 49 02
+        lr t 08
+            e = mp 01 e 02
+            Zn
+        09
+        t = is1 01 e , 91 02
+        lr t 08
+            e = mb 01 e 02
+            Zn
+        09
+        t = is2 01 e , 48 , 56 02
+        lr t 08
+            e = 01 e 02 ht 1
+            zz e
+        09
+        e = 01 e 02 ht 1
+    09
+    zz e
+09
+
+00 aend(k)：一个原子的结束位置（数字 / 括号 / fr / 名 01…02 / 名[下标]）
+tt aend 01 k 02 08
+    tz e = 0
+    tz t = 0
+    e = 01 k 02 ht 1
+    t = is2 01 k , 48 , 49 02
+    lr t 08
+        e = mp 01 k 02
+        zz e
+    09
+    t = is2 01 k , 102 , 114 02
+    lr t 08 zz e 09
+    t = is2 01 e , 48 , 49 02
+    lr t 08
+        e = mp 01 e 02
+        zz e
+    09
+    t = is1 01 e , 91 02
+    lr t 08
+        e = mb 01 e 02
+        ll 08
+            t = is1 01 e , 91 02
+            lr 01 t 02 == 0 08 ls 09
+            e = mb 01 e 02
+        09
+        zz e
+    09
+    zz e
+09
+
+00 isop(k)：token k 是不是二元运算符
+tt isop 01 k 02 08
+    tz q = 0
+    tz t = 0
+    t = is2 01 k , 104 , 116 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 104 , 122 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 104 , 104 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 104 , 108 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 104 , 102 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 104 , 115 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 104 , 114 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 104 , 100 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 100 , 104 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 100 , 108 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 61 , 61 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 33 , 61 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 60 , 61 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 62 , 61 02
+    lr t 08 q = 1 09
+    t = is1 01 k , 60 02
+    lr t 08 q = 1 09
+    t = is1 01 k , 62 02
+    lr t 08 q = 1 09
+    t = is1 01 k , 38 02
+    lr t 08 q = 1 09
+    t = is1 01 k , 124 02
+    lr t 08 q = 1 09
+    t = is1 01 k , 94 02
+    lr t 08 q = 1 09
+    zz q
+09
+
+00 xend(k)：表达式 = 原子（运算符 原子）*
+tt xend 01 k 02 08
+    tz e = 0
+    tz q = 0
+    e = aend 01 k 02
+    ll 08
+        q = isop 01 e 02
+        lr 01 q 02 == 0 08 ls 09
+        e = 01 e 02 ht 1
+        e = aend 01 e 02
+    09
+    zz e
+09
+
+00 stmtend(k)：一条顶层语句的结束位置（开区间）
+tt stmtend 01 k 02 08
+    tz r = 0
+    tz t = 0
+    tz e = 0
+    tz q = 0
+    r = 0
+    00 ts / tz 名 = 表达式
+    t = is2 01 k , 116 , 115 02
+    lr t 08
+        e = 01 k 02 ht 3
+        r = xend 01 e 02
+    09
+    t = is2 01 k , 116 , 122 02
+    lr t 08
+        e = 01 k 02 ht 3
+        r = xend 01 e 02
+    09
+    00 tf 名 [ n ]
+    t = is2 01 k , 116 , 102 02
+    lr t 08
+        e = 01 k 02 ht 2
+        r = mb 01 e 02
+    09
+    00 tt 名 01 参数… 02 08（参数表里没有括号，直接扫 02）
+    t = is2 01 k , 116 , 116 02
+    lr t 08
+        e = 01 k 02 ht 1
+        ll 01 e 02 < 01 cnt 02 08
+            t = is2 01 e , 48 , 50 02
+            lr t 08 ls 09
+            e = 01 e 02 ht 1
+        09
+        r = 01 e 02
+    09
+    00 ll / lr / lh / lz → 吃到同层 08
+    q = 0
+    t = is2 01 k , 108 , 108 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 108 , 114 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 108 , 104 02
+    lr t 08 q = 1 09
+    t = is2 01 k , 108 , 122 02
+    lr t 08 q = 1 09
+    lr q 08
+        e = 01 k 02 ht 1
+        r = u08 01 e 02
+        r = 01 r 02 hz 1
+    09
+    00 zz 表达式
+    t = is2 01 k , 122 , 122 02
+    lr t 08
+        e = 01 k 02 ht 1
+        r = 01 k 02 ht 1
+        q = 0
+        t = is2 01 e , 48 , 57 02
+        lr t 08 q = 1 09
+        t = is2 01 e , 48 , 56 02
+        lr t 08 q = 1 09
+        lr 01 q 02 == 0 08
+            r = xend 01 e 02
+        09
+    09
+    00 其余：名字打头（ls / Zn / Zb / 08 / 09 也走这里，落到 r = k+1）
+    lr 01 r 02 == 0 08
+        e = 01 k 02 ht 1
+        t = is1 01 e , 61 02
+        lr t 08
+            e = 01 e 02 ht 1
+            r = xend 01 e 02
+        09
+        lr 01 r 02 == 0 08
+            00 名 [ 下标 ] = 表达式  或  名 [ 下标 ]
+            t = is1 01 e , 91 02
+            lr t 08
+                e = mb 01 e 02
+                t = is1 01 e , 61 02
+                lr t 08
+                    e = 01 e 02 ht 1
+                    r = xend 01 e 02
+                09
+                lr 01 r 02 == 0 08
+                    r = 01 e 02
+                09
+            09
+            lr 01 r 02 == 0 08
+                00 名 01 参数… 02（调用）
+                t = is2 01 e , 48 , 49 02
+                lr t 08
+                    r = mp 01 e 02
+                09
+                lr 01 t 02 == 0 08
+                    r = 01 e 02
+                09
+            09
+        09
+    09
+    zz r
+09
+
+00 ─────────────────────────────────────────
 00  主
 00 ─────────────────────────────────────────
 
@@ -826,6 +1176,7 @@ tt main 01 argv 02 08
     tz cmp = 0
     tz numleft = 0
     tz rp = 0
+    tz send = 0
 
     t = rdfile 01 argv 02
     len = fsize 01 argv 02
@@ -869,6 +1220,39 @@ tt main 01 argv 02 08
         t = 01 i 02 >= 01 len 02
         lr t 08 ls 09
 
+        00 03 字符串：整段（含两端 03）作为一个 token，串内空格不切
+        00   例 wstr 01 03mov rax, 003 02 → token 是 03mov rax, 003
+        00   不这么切，收尾 03 紧跟内容末尾的 0 会拼出 003 被当注释整行丢掉
+        c = getb 01 i 02
+        f = 01 c 02 == 48
+        lr f 08
+            n3 = 01 i 02 ht 1
+            q2 = getb 01 n3 02
+            f = 01 q2 02 == 51
+            lr f 08
+                bittab[n] = i
+                start = i
+                i = 01 i 02 ht 2
+                ll 01 i 02 < 01 len 02 08
+                    c = getb 01 i 02
+                    t = 01 c 02 == 48
+                    lr t 08
+                        n3 = 01 i 02 ht 1
+                        q2 = getb 01 n3 02
+                        f = 01 q2 02 == 51
+                        lr f 08
+                            i = 01 i 02 ht 2
+                            ls
+                        09
+                    09
+                    i = 01 i 02 ht 1
+                09
+                lentab[n] = 01 i 02 hz 01 start 02
+                n = 01 n 02 ht 1
+                Zn
+            09
+        09
+
         bittab[n] = i
         start = i
         ll 01 i 02 < 01 len 02 08
@@ -894,11 +1278,6 @@ tt main 01 argv 02 08
     09
     cnt = n
 
-    wstr 01 03MARK20403 02
-    wstr 01 03[VERIFY-MARK]03 02
-    putc 01 10 02
-    putb 01 10 02
-
     00 ══ 生成汇编 ══
     wstr 01 03# 由 卦方(Guafang) 编译器 gfx 生成03 02
     putb 01 10 02
@@ -916,6 +1295,7 @@ tt main 01 argv 02 08
         incdone = 0
         cmp = 0
         bname = 0
+        send = stmtend 01 k 02
 
 
         00 ── 括号深度跟踪 + lr 的 else 标签闭合 ──
@@ -1254,6 +1634,10 @@ tt main 01 argv 02 08
             skip2 = 01 skip2 02 hr 01 q1 02
             q1 = 01 c 02 == 61
             skip2 = 01 skip2 02 hr 01 q1 02
+            00 整句正好 3 个 token（名 = 名）时，k+3 已是下一条语句，不能拿它判算子
+            f = 01 send 02 hz 01 k 02
+            q1 = 01 f 02 == 3
+            lr q1 08 skip2 = 0 09
             f = 01 skip2 02 == 0
             lr f 08
                 n3 = 01 k 02 ht 2
@@ -1429,6 +1813,50 @@ tt main 01 argv 02 08
             09
         09
 
+        00 ── 名字 = 01 A 02（括号里只有一个原子）──
+        00 C版就是 expr()：取 A 的值 → 存回槽位
+        n3 = 01 k 02 ht 1
+        f = tokis 01 n3 , 03=03 02
+        lr f 08
+            n3 = 01 k 02 ht 2
+            t = is2 01 n3 , 48 , 49 02
+            rp = 0
+            lr t 08 rp = 1 09
+            n3 = 01 k 02 ht 4
+            t = is2 01 n3 , 48 , 50 02
+            rp = 01 rp 02 hs 01 t 02
+            n2 = 01 send 02 hz 01 k 02
+            t = 01 n2 02 == 5
+            rp = 01 rp 02 hs 01 t 02
+            lr rp 08
+                n3 = 01 k 02 ht 3
+                pl 01 n3 02
+                n2 = lookup 01 k 02
+                t = 01 n2 02 >= 8
+                q2 = 01 n2 02 <= 512
+                t = 01 t 02 hs 01 q2 02
+                lr t 08
+                    f2 = argmark[idx]
+                    lr f2 08
+                        putb 01 9 02
+                        wstr 01 03mov [rbp+03 02
+                        wnum 01 n2 02
+                        wstr 01 03], rax03 02
+                        putb 01 10 02
+                    09
+                    f2 = 01 f2 02 == 0
+                    lr f2 08
+                        putb 01 9 02
+                        wstr 01 03mov [rbp-03 02
+                        wnum 01 n2 02
+                        wstr 01 03], rax03 02
+                        putb 01 10 02
+                    09
+                    incdone = 1
+                09
+            09
+        09
+
         00 赋值：名字 = 单个数字（三个记号 r = 1）
         00 守卫：左值须是局部槽[8,512]，右值须长度1且首字节数字
         n3 = 01 k 02 ht 1
@@ -1597,6 +2025,10 @@ tt main 01 argv 02 08
             09
             00 局部守卫失败 → 查全局：mov rax,值 / push / mov rax,offset g_名 / pop rcx / mov [rax],rcx
             f = 01 incdone 02 == 0
+            00 整句必须只有 3 个 token：名 = 值。名 = 函数(…) 是调用，交给调用段
+            t = 01 send 02 hz 01 k 02
+            q2 = 01 t 02 == 3
+            f = 01 f 02 hs 01 q2 02
             lr f 08
             t = 01 n2 02 >= 8
             f = 01 n2 02 <= 512
@@ -1648,6 +2080,14 @@ tt main 01 argv 02 08
                     f = 01 n2 02 >= 8
                     q2 = 01 n2 02 <= 512
                     f = 01 f 02 hs 01 q2 02
+                    00 必须真是 01 A 02 op B：k+4 是 02 且 k+5 是运算符
+                    00 否则 e = 01 k 02 这种单原子括号会被误吃，op 越界读到下一句
+                    q1 = 01 k 02 ht 4
+                    t = is2 01 q1 , 48 , 50 02
+                    f = 01 f 02 hs 01 t 02
+                    t = 01 k 02 ht 5
+                    t = isop 01 t 02
+                    f = 01 f 02 hs 01 t 02
                     lr f 08
                         00 左值 b=k+3：数字→mov rax,N；否则 lea/mov
                         n3 = 01 k 02 ht 3
@@ -1769,7 +2209,7 @@ tt main 01 argv 02 08
                                 wstr 01 03mov rax, [rax]03 02
                                 putb 01 10 02
                             09
-                            t = 01 t 02 hr 01 q2 02
+                            00 t 只表示「是局部」；不要并上 q2，否则全局也会再发一次 [rbp-0]
                             lr t 08
                                 f = argmark[idx]
                                 lr f 08
@@ -2210,16 +2650,27 @@ tt main 01 argv 02 08
                                     lr f 08
                                         n3 = 01 k 02 ht 10
                                         pl 01 n3 02
-                                        putb 01 9 02
-                                        wstr 01 03push rax03 02
-                                        putb 01 10 02
-                                        n3 = 01 k 02 ht 12
-                                        pl 01 n3 02
-                                        n3 = 01 k 02 ht 11
-                                        twoop 01 n3 02
-                                        n3 = 01 k 02 ht 8
-                                        twoop 01 n3 02
-                                        endp = 01 k 02 ht 13
+                                        00 k+11 是 02 → 简单形态 01 A 02 op 01 B 02
+                                        n2 = 01 k 02 ht 11
+                                        q1 = is2 01 n2 , 48 , 50 02
+                                        lr q1 08
+                                            n3 = 01 k 02 ht 8
+                                            twoop 01 n3 02
+                                            endp = 01 k 02 ht 12
+                                        09
+                                        lr 01 q1 02 == 0 08
+                                            00 链式形态 01 A 02 op 01 B op2 C 02
+                                            putb 01 9 02
+                                            wstr 01 03push rax03 02
+                                            putb 01 10 02
+                                            n3 = 01 k 02 ht 12
+                                            pl 01 n3 02
+                                            n3 = 01 k 02 ht 11
+                                            twoop 01 n3 02
+                                            n3 = 01 k 02 ht 8
+                                            twoop 01 n3 02
+                                            endp = 01 k 02 ht 13
+                                        09
                                     09
                                     f2 = 01 endp 02 == 0
                                     lr f2 08
@@ -2382,25 +2833,43 @@ tt main 01 argv 02 08
                             q2 = 01 t 02 == 0
                             lr q2 08
                                 q1 = lookup 01 n3 02
-                                f2 = argmark[idx]
-                                lr f2 08
-                                    putb 01 9 02
-                                    wstr 01 03lea rax, [rbp+03 02
-                                    wnum 01 q1 02
-                                    wstr 01 03]03 02
-                                    putb 01 10 02
-                                09
-                                t = 01 f2 02 == 0
+                                t = 01 q1 02 >= 8
+                                f2 = 01 q1 02 <= 512
+                                t = 01 t 02 hs 01 f2 02
                                 lr t 08
+                                    f2 = argmark[idx]
+                                    lr f2 08
+                                        putb 01 9 02
+                                        wstr 01 03lea rax, [rbp+03 02
+                                        wnum 01 q1 02
+                                        wstr 01 03]03 02
+                                        putb 01 10 02
+                                    09
+                                    q2 = 01 f2 02 == 0
+                                    lr q2 08
+                                        putb 01 9 02
+                                        wstr 01 03lea rax, [rbp-03 02
+                                        wnum 01 q1 02
+                                        wstr 01 03]03 02
+                                        putb 01 10 02
+                                    09
                                     putb 01 9 02
-                                    wstr 01 03lea rax, [rbp-03 02
-                                    wnum 01 q1 02
-                                    wstr 01 03]03 02
+                                    wstr 01 03mov rax, [rax]03 02
                                     putb 01 10 02
                                 09
-                                putb 01 9 02
-                                wstr 01 03mov rax, [rax]03 02
-                                putb 01 10 02
+                                00 下标是全局（如 idx）：offset g_ + load
+                                lr 01 t 02 == 0 08
+                                    rp = findall 01 n3 02
+                                    lr rp 08
+                                        putb 01 9 02
+                                        wstr 01 03mov rax, offset g_03 02
+                                        mgl 01 n3 02
+                                        putb 01 10 02
+                                        putb 01 9 02
+                                        wstr 01 03mov rax, [rax]03 02
+                                        putb 01 10 02
+                                    09
+                                09
                             09
                             09
                             00 越界检查：cmp rax,count / jb .LbokN / call _rt_oob / .LbokN:
@@ -2501,6 +2970,20 @@ tt main 01 argv 02 08
                 puttok 01 n3 02
                 putb 01 10 02
             09
+            00 括号表达式：zz 01 A 02 op B（返回前求值）
+            t = is2 01 n3 , 48 , 49 02
+            lr t 08
+                zzdone = 1
+                n2 = 01 k 02 ht 2
+                pl 01 n2 02
+                putb 01 9 02
+                wstr 01 03push rax03 02
+                putb 01 10 02
+                n2 = 01 k 02 ht 5
+                pl 01 n2 02
+                n2 = 01 k 02 ht 4
+                twoop 01 n2 02
+            09
             00 其余按变量：全局查全命中走 offset g_，否则局部/参数（原样）
             q1 = 01 zzdone 02 == 0
             lr q1 08
@@ -2581,9 +3064,14 @@ tt main 01 argv 02 08
                 q1 = 01 k 02 ht 3
                 n3 = 01 k 02 ht 4
                 lr t 08
-                    00 形2：A 02 op 01 B 02  → op=k+4, B=k+6
+                    00 形2：A 02 op ?  → op=k+4；右值可能是 01 B 02（B=k+6）也可能裸 B（k+5）
                     q1 = 01 k 02 ht 4
                     n3 = 01 k 02 ht 6
+                    f2 = 01 k 02 ht 5
+                    f = is2 01 f2 , 48 , 49 02
+                    lr 01 f 02 == 0 08
+                        n3 = 01 k 02 ht 5
+                    09
                     i = 01 i 02 ht 7
                 09
                 lr 01 t 02 == 0 08
@@ -2597,16 +3085,33 @@ tt main 01 argv 02 08
                 putb 01 10 02
             09
             lr 01 cmp 02 == 0 08
-                00 变量形态
+                00 变量形态：局部/参数 → lea+load；全局 → offset g_+load
                 n3 = lookup 01 n2 02
-                putb 01 9 02
-                wstr 01 03lea rax, [rbp-03 02
-                wnum 01 n3 02
-                wstr 01 03]03 02
-                putb 01 10 02
-                putb 01 9 02
-                wstr 01 03mov rax, [rax]03 02
-                putb 01 10 02
+                q2 = 01 n3 02 >= 8
+                f2 = 01 n3 02 <= 512
+                q2 = 01 q2 02 hs 01 f2 02
+                lr q2 08
+                    putb 01 9 02
+                    wstr 01 03lea rax, [rbp-03 02
+                    wnum 01 n3 02
+                    wstr 01 03]03 02
+                    putb 01 10 02
+                    putb 01 9 02
+                    wstr 01 03mov rax, [rax]03 02
+                    putb 01 10 02
+                09
+                lr 01 q2 02 == 0 08
+                    f2 = findall 01 n2 02
+                    lr f2 08
+                        putb 01 9 02
+                        wstr 01 03mov rax, offset g_03 02
+                        mgl 01 n2 02
+                        putb 01 10 02
+                        putb 01 9 02
+                        wstr 01 03mov rax, [rax]03 02
+                        putb 01 10 02
+                    09
+                09
                 putb 01 9 02
                 wstr 01 03test rax, rax03 02
                 putb 01 10 02
@@ -2843,7 +3348,7 @@ tt main 01 argv 02 08
                         wstr 01 03mov rax, [rax]03 02
                         putb 01 10 02
                     09
-                    t = 01 t 02 hr 01 q2 02
+                    00 t 只表示「是局部」；不要把 q2 并进来
                     lr t 08
                         f2 = argmark[idx]
                         lr f2 08
@@ -2882,6 +3387,25 @@ tt main 01 argv 02 08
             09
         09
 
+        00 ── 赋值右值是调用：名 = 函数 01 参数 02 ──
+        00   把 k 前移到函数名，直接交给下面的调用段生成
+        00   （stmend 对移位后的 k 给出的末尾与移位前一致，所以推进不受影响）
+        n3 = 01 k 02 ht 1
+        f = tokis 01 n3 , 03=03 02
+        lr f 08
+            n3 = 01 k 02 ht 2
+            q1 = head 01 n3 02
+            q1 = 01 q1 02 hs 255
+            f = isname 01 q1 02
+            lr f 08
+                n3 = 01 k 02 ht 3
+                f = is2 01 n3 , 48 , 49 02
+                lr f 08
+                    k = 01 k 02 ht 2
+                09
+            09
+        09
+
         00 ── 函数调用：标识符 + 01( 参数 02 → eval/push + call fn_名 + add rsp ──
         00 排除 ll/lz/lh/fh/fr/lr（它们是"关键字+01括号"形态，会被误认成调用）
         skip = 0
@@ -2896,6 +3420,9 @@ tt main 01 argv 02 08
         n3 = tokis 01 k , 03fh03 02
         lr n3 08 skip = 1 09
         n3 = tokis 01 k , 03fr03 02
+        lr n3 08 skip = 1 09
+        00 zz 是返回语句，不是调用 fn_zz
+        n3 = tokis 01 k , 03zz03 02
         lr n3 08 skip = 1 09
         n3 = 01 skip 02 == 0
         lr n3 08
@@ -3043,9 +3570,11 @@ tt main 01 argv 02 08
                             c = 01 c 02 hs 255
                             t = isname 01 c 02
                             lr t 08
-                                f = 1
-                                lr f 08
-                                    n2 = lookup 01 q1 02
+                                n2 = lookup 01 q1 02
+                                t = 01 n2 02 >= 8
+                                q2 = 01 n2 02 <= 512
+                                t = 01 t 02 hs 01 q2 02
+                                lr t 08
                                     f = argmark[idx]
                                     lr f 08
                                         putb 01 9 02
@@ -3054,8 +3583,8 @@ tt main 01 argv 02 08
                                         wstr 01 03]03 02
                                         putb 01 10 02
                                     09
-                                    t = 01 f 02 == 0
-                                    lr t 08
+                                    q2 = 01 f 02 == 0
+                                    lr q2 08
                                         putb 01 9 02
                                         wstr 01 03lea rax, [rbp-03 02
                                         wnum 01 n2 02
@@ -3065,11 +3594,28 @@ tt main 01 argv 02 08
                                     putb 01 9 02
                                     wstr 01 03mov rax, [rax]03 02
                                     putb 01 10 02
-                                    putb 01 9 02
-                                    wstr 01 03push rax03 02
-                                    putb 01 10 02
-                                    n = 01 n 02 ht 1
                                 09
+                                00 参数是全局（如 slot / cnt / outbuf）：offset g_；标量才 load
+                                lr 01 t 02 == 0 08
+                                    q2 = findall 01 q1 02
+                                    lr q2 08
+                                        putb 01 9 02
+                                        wstr 01 03mov rax, offset g_03 02
+                                        mgl 01 q1 02
+                                        putb 01 10 02
+                                        00 数组名只取地址，不能解引用
+                                        t = gsize[ allidx ]
+                                        lr 01 t 02 == 8 08
+                                            putb 01 9 02
+                                            wstr 01 03mov rax, [rax]03 02
+                                            putb 01 10 02
+                                        09
+                                    09
+                                09
+                                putb 01 9 02
+                                wstr 01 03push rax03 02
+                                putb 01 10 02
+                                n = 01 n 02 ht 1
                             09
                             q1 = 01 q1 02 ht 1
                         09
@@ -3138,6 +3684,31 @@ tt main 01 argv 02 08
                                 wstr 01 03], rax03 02
                                 putb 01 10 02
                             09
+                            00 全局左值：push 值 / offset g_名 / pop rcx / mov [rax],rcx
+                            lr 01 t 02 == 0 08
+                                q2 = 01 k 02 hz 2
+                                f = findall 01 q2 02
+                                lr f 08
+                                    q1 = gsize[ allidx ]
+                                    f = 01 q1 02 == 8
+                                    lr f 08
+                                        putb 01 9 02
+                                        wstr 01 03push rax03 02
+                                        putb 01 10 02
+                                        putb 01 9 02
+                                        wstr 01 03mov rax, offset g_03 02
+                                        n3 = 01 k 02 hz 2
+                                        mgl 01 n3 02
+                                        putb 01 10 02
+                                        putb 01 9 02
+                                        wstr 01 03pop rcx03 02
+                                        putb 01 10 02
+                                        putb 01 9 02
+                                        wstr 01 03mov [rax], rcx03 02
+                                        putb 01 10 02
+                                    09
+                                09
+                            09
                         09
                         00 跳过整个调用到匹配的 02
                         q1 = 01 k 02 ht 2
@@ -3159,7 +3730,7 @@ tt main 01 argv 02 08
         09
         09
 
-        i = 01 i 02 ht 1
+        i = send
     09
     00 收尾：补最后一个函数的尾声
     wstr 01 03.Lret_03 02
@@ -3176,39 +3747,6 @@ tt main 01 argv 02 08
     putb 01 9 02
     wstr 01 03ret03 02
     putb 01 10 02
-
-    00 ── dd 字符串表：输出 .section .rodata ──
-    lr nstr 08
-        putb 01 10 02
-        putb 01 9 02
-        wstr 01 03.section .rodata03 02
-        putb 01 10 02
-        i = 0
-        ll 01 i 02 < 01 nstr 02 08
-            wstr 01 03.Lstr03 02
-            wnum 01 i 02
-            wstr 01 03:03 02
-            putb 01 10 02
-            putb 01 9 02
-            wstr 01 03.asciz 03 02
-            putb 01 34 02
-            n2 = strpos[ i ]
-            n3 = slen[ i ]
-            q1 = 0
-            ll 01 q1 02 < 01 n3 02 08
-                c = fh 01 01 n2 ht q1 02 02
-                c = 01 c 02 hs 255
-                putb 01 c 02
-                q1 = 01 q1 02 ht 1
-            09
-            putb 01 34 02
-            putb 01 10 02
-            i = 01 i 02 ht 1
-        09
-        putb 01 9 02
-        wstr 01 03.section .text03 02
-        putb 01 10 02
-    09
 
     00 ── ts 全局表：输出 .bss/.comm + .data ──
     lr nglob 08
@@ -3262,17 +3800,48 @@ tt main 01 argv 02 08
         09
     09
 
-    wstr 01 03诊断:len=03 02
-    wnum 01 len 02
-    wstr 01 03 cnt=03 02
-    wnum 01 cnt 02
-    wstr 01 03 求值测=03 02
+    00 ── dd 字符串表：输出 .section .rodata ──
+    lr nstr 08
+        putb 01 10 02
+        putb 01 9 02
+        wstr 01 03.section .rodata03 02
+        putb 01 10 02
+        i = 0
+        ll 01 i 02 < 01 nstr 02 08
+            wstr 01 03.Lstr03 02
+            wnum 01 i 02
+            wstr 01 03:03 02
+            putb 01 10 02
+            putb 01 9 02
+            wstr 01 03.asciz 03 02
+            putb 01 34 02
+            n2 = strpos[ i ]
+            n3 = slen[ i ]
+            q1 = 0
+            ll 01 q1 02 < 01 n3 02 08
+                c = fh 01 01 n2 ht q1 02 02
+                c = 01 c 02 hs 255
+                putb 01 c 02
+                q1 = 01 q1 02 ht 1
+            09
+            putb 01 34 02
+            putb 01 10 02
+            i = 01 i 02 ht 1
+        09
+        putb 01 9 02
+        wstr 01 03.section .text03 02
+        putb 01 10 02
+    09
+
+    puti 01 len 02
+    putc 01 32 02
+    puti 01 cnt 02
+    putc 01 32 02
     q1 = 01 8 02
     q2 = eval 01 q1 02
-    wnum 01 q2 02
-    putb 01 10 02
-    wstr 01 03 olen=03 02
-    wnum 01 olen 02
+    puti 01 q2 02
+    putc 01 32 02
+    puti 01 olen 02
     putc 01 10 02
     wrfile 01 03新清单999.txt03 , outbuf , olen 02
     zz 0
