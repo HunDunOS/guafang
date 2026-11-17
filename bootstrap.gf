@@ -23,6 +23,8 @@ ts estop = 0
 00 查全用：命中索引+1（0 表示没找到）
 ts allhit = 0
 ts allidx = 0
+00 命名铁律命中时置 1：不写产物文件
+ts badname = 0
 
 tf bittab[20000]
 tf lentab[20000]
@@ -842,6 +844,67 @@ tt twoop 01 op 02 08
 09
 
 00 ─────────────────────────────────────────
+00  命名铁律：命令与名字不许含中文 / 非 ASCII
+00  放行的三处：00 注释（切词阶段整行跳过）、03…03 字符串（是输出内容）、文件名
+00 ─────────────────────────────────────────
+
+00 haszh(k)：token k 里有没有 >= 0x80 的字节
+tt haszh 01 k 02 08
+    tz i = 0
+    tz L = 0
+    tz p = 0
+    tz q = 0
+    tz c = 0
+    L = getlen 01 k 02
+    p = gettok 01 k 02
+    ll 01 i 02 < 01 L 02 08
+        q = 01 p 02 ht i
+        q = 01 buf 02 ht q
+        c = fh 01 q 02
+        c = 01 c 02 hs 255
+        lr 01 c 02 >= 128 08 zz 1 09
+        i = 01 i 02 ht 1
+    09
+    zz 0
+09
+
+00 lineof(k)：token k 在源码第几行（从 1 数）
+tt lineof 01 k 02 08
+    tz i = 0
+    tz e = 0
+    tz c = 0
+    tz n = 0
+    e = gettok 01 k 02
+    ll 01 i 02 < 01 e 02 08
+        c = getb 01 i 02
+        lr 01 c 02 == 10 08 n = 01 n 02 ht 1 09
+        i = 01 i 02 ht 1
+    09
+    n = 01 n 02 ht 1
+    zz n
+09
+
+00 outtok(k)：把 token 原文写到 stdout（报错用，可以含中文）
+tt outtok 01 k 02 08
+    tz i = 0
+    tz L = 0
+    tz p = 0
+    tz q = 0
+    tz c = 0
+    L = getlen 01 k 02
+    p = gettok 01 k 02
+    ll 01 i 02 < 01 L 02 08
+        q = 01 p 02 ht i
+        q = 01 buf 02 ht q
+        c = fh 01 q 02
+        c = 01 c 02 hs 255
+        putc 01 c 02
+        i = 01 i 02 ht 1
+    09
+    zz 0
+09
+
+00 ─────────────────────────────────────────
 00  语句切分：算出一条语句的结束位置
 00  〖与 outputs/ly2gf/refparse.py 逐条对应，改一处必须同步另一处〗
 00  主循环尾部统一用 i = stmtend(k)，各分支不再各写各的推进
@@ -1277,6 +1340,40 @@ tt main 01 argv 02 08
         n = 01 n 02 ht 1
     09
     cnt = n
+
+    00 ── 命名铁律：命令与名字不许含中文 / 非 ASCII ──
+    00   放行 03…03 字符串（首两字节 0,3）—— 那是输出内容，可以有中文
+    00   00 注释在切词阶段已整行跳过，不在 token 表里
+    i = 0
+    ll 01 i 02 < 01 cnt 02 08
+        n2 = 0
+        n3 = getlen 01 i 02
+        lr 01 n3 02 >= 2 08
+            c = bytes 01 i , 0 02
+            lr 01 c 02 == 48 08
+                c = bytes 01 i , 1 02
+                lr 01 c 02 == 51 08 n2 = 1 09
+            09
+        09
+        lr 01 n2 02 == 0 08
+            n2 = haszh 01 i 02
+            lr n2 08
+                puts 01 03命名铁律：第 03 02
+                n2 = lineof 01 i 02
+                puti 01 n2 02
+                puts 01 03 行的名字『03 02
+                outtok 01 i 02
+                puts 01 03』里有中文或非 ASCII 字符03 02
+                putc 01 10 02
+                puts 01 03        中文只能写在注释、字符串和文件名里；命令与名字只能用英文字母 数字 下划线03 02
+                putc 01 10 02
+                badname = 1
+                cnt = 0
+                ls
+            09
+        09
+        i = 01 i 02 ht 1
+    09
 
     00 ══ 生成汇编 ══
     wstr 01 03# 由 卦方(Guafang) 编译器 gfx 生成03 02
@@ -3843,6 +3940,8 @@ tt main 01 argv 02 08
     putc 01 32 02
     puti 01 olen 02
     putc 01 10 02
-    wrfile 01 03新清单999.txt03 , outbuf , olen 02
+    lr 01 badname 02 == 0 08
+        wrfile 01 03新清单999.txt03 , outbuf , olen 02
+    09
     zz 0
 09
