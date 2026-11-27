@@ -1,0 +1,1 @@
+{"query": "query{repository(owner:\"HunDunOS\",name:\"guafang\"){languages(first:10){edges{size node{name}}}}}"}
