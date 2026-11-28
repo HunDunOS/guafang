@@ -13,7 +13,7 @@ tf rlen a7 3 a8
 tf code a7 262144 a8 w1
 tf hdr a7 131072 a8 w1
 00  机器码缓冲
-tf rtcode a7 450 a8 w1
+tf rtcode a7 480 a8 w1
 tf rtname a7 192 a8 w1
 ts offs a7 12 a8
 00  .ng 模块：路径为空就用内置硬编码
@@ -31,11 +31,11 @@ ts jis2 a0 0
 ts src a0 0
 00  源缓冲
 ts srclen a0 0
-00  字符 0 和字符 9 的字节值（判断数字字符用）
-ts ch0 a0 48
-ts ch9 a0 57
+00  字符 0 和字符 9（判断数字字符用）
+ts ch0 a0 c5 0
+ts ch9 a0 c5 9
 00  源长
-tf tok a7 256 a8
+tf tok a7 256 a8 w1
 00  当前词
 ts toklen a0 0
 00  词长
@@ -53,6 +53,15 @@ ts rln a7 2048 a8
 ts rlk a7 2048 a8
 ts rnm a7 2048 a8
 ts nrel a0 0
+00 全局变量表（yu0 区）
+ts nglob a0 0
+tf gpos a7 2048 a8
+tf gsize a7 2048 a8
+tf ginit a7 2048 a8
+00 字符串表（he 区）
+ts nstr a0 0
+tf strpos a7 2048 a8
+tf slen a7 2048 a8
 ts t1 a0 0
 ts t2 a0 0
 ts t3 a0 0
@@ -61,7 +70,18 @@ ts fv a0 0
 
 00 ============ 出：写一个字节进码 ============
 tt emit 01 zb 02 08
+    00 secno 1 = yu1 阳（代码）
     t3 a0 secno a1 1
+    lr t3 08
+        t3 a0 yu1len a3 2097152
+        lr t3 08
+            code a7 yu1len a8 a0 zb
+            yu1len a0 01 yu1len 02 ht 1
+        09
+        zz 0
+    09
+    00 secno 2 = he 和（只读）
+    t3 a0 secno a1 2
     lr t3 08
         t2 a0 yu1len ht helen
         t3 a0 t2 a3 2097152
@@ -71,10 +91,10 @@ tt emit 01 zb 02 08
         09
         zz 0
     09
-    t3 a0 yu1len a3 2097152
+    00 secno 0 = yu0 阴（数据）
+    t3 a0 yu0len a3 2097152
     lr t3 08
-        code a7 yu1len a8 a0 zb
-        yu1len a0 01 yu1len 02 ht 1
+        yu0len a0 01 yu0len 02 ht 1
     09
     zz 0
 09
@@ -127,9 +147,7 @@ tt isws 01 zc 02 08
 tt skipws 01 zp a9 lim 02 08
     tz c a0 0
     tz w a0 0
-    t2 a0 lim
-    t1 a0 zp
-    ll t1 a3 t2 08
+    ll zp a3 lim 08
         c a0 gbyte 01 zp 02
         w a0 isws 01 c 02
         t3 a0 w a1 0
@@ -149,15 +167,10 @@ tt readtok 01 zp a9 lim 02 08
     tz cc a0 0
     n a0 0
     t2 a0 lim
-    cc a0 zp a3 lim
-    ll cc 08
+    cc a0 1
+    ll zp a3 lim 08
         c a0 gbyte 01 zp 02
         w a0 isws 01 c 02
-        putc 01 c5 R 02
-        puti 01 c 02
-        putc 01 a9 02
-        puti 01 w 02
-        putc 01 c1 02
         t3 a0 w a1 1
         lr t3 08
             ls
@@ -169,10 +182,6 @@ tt readtok 01 zp a9 lim 02 08
         09
         00 ] 也停（93）
         t3 a0 c a1 a8
-        lr t3 08
-            ls
-        09
-        t3 a0 c a1 c4
         lr t3 08
             ls
         09
@@ -206,9 +215,10 @@ tt tokeq 01 s 02 08
     tz i a0 0
     tz c a0 0
     tz e a0 0
+    tz sle a0 0
     i a0 0
-    t2 a0 toklen
-    ll i a3 t2 08
+    sle a0 toklen
+    ll i a3 sle 08
         c a0 tok a7 i a8
         t3 a0 s ht i
         e a0 fh 01 t3 02
@@ -253,7 +263,7 @@ tt toknum 01 02 08
             zz 0 hz 1
         09
         v a0 01 v 02 hh 10
-        d a0 01 c 02 hz 48
+        d a0 01 c 02 hz c5 0
         v a0 01 v 02 ht d
         i a0 01 i 02 ht 1
     09
@@ -304,6 +314,27 @@ tt regno 01 02 08
     lr t3 08
         zz 7
     09
+    00 8 位寄存器别名（al/bl/cl/dl 等，映射到 64 位编号）
+    r a0 tokeq 01 03al03 02
+    t3 a0 r a1 1
+    lr t3 08
+        zz 0
+    09
+    r a0 tokeq 01 03bl03 02
+    t3 a0 r a1 1
+    lr t3 08
+        zz 3
+    09
+    r a0 tokeq 01 03cl03 02
+    t3 a0 r a1 1
+    lr t3 08
+        zz 1
+    09
+    r a0 tokeq 01 03dl03 02
+    t3 a0 r a1 1
+    lr t3 08
+        zz 2
+    09
     zz 0 hz 1
 09
 
@@ -321,7 +352,7 @@ tt putlab 01 zp a9 zn 02 08
     lr t3 08
         labn a7 nlab a8 a0 zp
         pv a0 yu1len
-        t3 a0 secno a1 1
+        t3 a0 secno a1 2
         lr t3 08
             pv a0 helen
         09
@@ -409,7 +440,7 @@ tt erex 01 bw a9 br a9 bx a9 bb2 02 08
     lr t1 08
         rv a0 rv ht 1
     09
-    t3 a0 rv a2 0
+    t3 a0 rv a6 0
     lr t3 08
         rv a0 rv ht 64
         emit 01 rv 02
@@ -435,8 +466,53 @@ tt e32 01 zv 02 08
 00   mn: 指令在 tok[] 里的偏移（本层先只认 tok 已含指令名）
 00   返回 1=认了，0=不认
 tt eins 01 lp a9 zle 02 08
+    00 ============================================================
+    00 eins：单条指令编码
+    00
+    00 入参 lp/zle：整行范围（lp 行首，zle 行尾）
+    00 出：已编码返回 1，不认识返回 0
+    00
+    00 【纯血3 阶段目标】
+    00   先只支持 5 条：push / pop / ret / mov / call
+    00   目的是让 .gf → gfx-3 → .g → jian-3 → .j → men-3 → 可执行
+    00   这条链先跑通
+    00
+    00 【待办】后续按优先级补齐
+    00   1. 算术：add sub cmp test neg imul shl shr and or xor div
+    00   2. 跳转：jmp jz jne je jb jae sete setne
+    00   3. 地址：lea
+    00   4. 上述每条都要重写操作数解析（见下）
+    00
+    00 【操作数格式（纯血3 令牌）】
+    00   寄存器     rax rbx ... rbp rsp ...
+    00   立即数     数字
+    00   内存       a7 基址 hz 偏移 a8
+    00   分隔       a9
+    00 ============================================================
     tz t4 a0 0
+    tz t5 a0 0
+    tz zbase a0 0
+    tz zneg a0 0
+    tz zoff a0 0
+    tz zmod a0 0
+    tz zr2 a0 0
+    tz sled a0 0
+    tz sw2 a0 0
+    tz swe a0 0
+    tz sval a0 0
+    tz ddbg a0 0
+    tz dg a0 0
+    tz dv a0 0
+    tz dq a0 0
     tz msp a0 0
+    00 打点：看 eins 收到的 tok
+    putc 01 c5 E 02
+    tz dx a0 0
+    ll dx a3 toklen 08
+        putc 01 tok a7 dx a8 02
+        dx a0 01 dx 02 ht 1
+    09
+    putc 01 c1 02
     tz msb a0 0
     tz msok a0 0
     tz msb2 a0 0
@@ -535,36 +611,54 @@ tt eins 01 lp a9 zle 02 08
     tz mvd8 a0 0
     pp a0 lp                00 pp 回到行首
     00 push reg
+    putc 01 c5 Z 02
+    tz dq a0 0
+    ll dq a3 toklen 08
+        putc 01 tok a7 dq a8 02
+        dq a0 01 dq 02 ht 1
+    09
+    putc 01 c1 02
     r a0 tokeq 01 03push03 02   00 第一个词是 push 吗
+    putc 01 c5 Q 02
+    puti 01 r 02
+    putc 01 c1 02
     lr r 08                     00 是 push
         pp a0 skipws 01 pp a9 zle 02    00 跳过行首空白
         pp a0 readtok 01 pp a9 zle 02   00 读掉 push 本身
         pp a0 skipws 01 pp a9 zle 02    00 跳过 push 后面的空白
         pp a0 readtok 01 pp a9 zle 02   00 读操作数（rbp 之类）
         w a0 regno 01 02                00 取寄存器编号
-        putc 01 c5 W 02                   00 打点 W
-        puti 01 w 02                    00 输出寄存器号
-        putc 01 a9 02                   00 输出逗号
-        puti 01 toklen 02               00 输出词长
-        putc 01 c1 02                   00 换行
-        t3 a0 w a6 0 hz 1               00 w 大于等于 0 吗
+        putc 01 c5 R 02
+        puti 01 w 02
+        putc 01 c1 02
+        t3 a0 w a6 0                    00 w 大于等于 0 吗
         lr t3 08                        00 是有效寄存器
             v a0 80 ht w                00 操作码 0x50 加寄存器号
             emit 01 v 02                00 输出这一字节
-            it 1                        00 返回 1
+            zz 1                        00 返回 1
         09
     09
     00 pop reg
+    putc 01 c5 N 02
     r a0 tokeq 01 03pop03 02
+    putc 01 c5 O 02
+    puti 01 r 02
+    putc 01 c1 02
     lr r 08
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
+        00 读掉指令名 pop 本身
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
         w a0 regno 01 02
-        t3 a0 w a2 0 hz 1
+        putc 01 c5 P 02
+        puti 01 w 02
+        putc 01 c1 02
+        t3 a0 w a6 0
         lr t3 08
             v a0 88 ht w
             emit 01 v 02
-            it 1
+            zz 1
         09
     09
     00 inc reg
@@ -577,7 +671,7 @@ tt eins 01 lp a9 zle 02 08
         emit 01 255 02
         op a0 192 ht rg
         emit 01 op 02
-        it 1
+        zz 1
     09
     00 dec reg
     r a0 tokeq 01 03dec03 02
@@ -589,37 +683,51 @@ tt eins 01 lp a9 zle 02 08
         emit 01 255 02
         op a0 200 ht rg
         emit 01 op 02
-        it 1
+        zz 1
     09
     00 ret
     r a0 tokeq 01 03ret03 02
     lr r 08
         emit 01 195 02
-        it 1
+        zz 1
     09
     00 syscall
     r a0 tokeq 01 03syscall03 02
     lr r 08
         emit 01 15 02
         emit 01 5 02
-        it 1
+        zz 1
     09
     00 add  rax, rcx    （64 位寄存器-寄存器）
     r a0 tokeq 01 03add03 02
     lr r 08
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
+        00 读掉指令名 add 本身
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
         w a0 regno 01 02
         pp a0 skipws 01 pp a9 zle 02
         op a0 gbyte 01 pp 02
-        t3 a0 op a1 a9
-        lr t3 08
-            pp a0 pp ht 1
+        t5 a0 op a1 c5 a
+        lr t5 08
+            op a0 gbyte 01 01 pp 02 ht 1 02
+            t5 a0 op a1 c5 9
+            lr t5 08
+                pp a0 pp ht 2
+            09
         09
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
+        putc 01 c5 A 02
+        tz dg a0 0
+        ll dg a3 toklen 08
+            putc 01 tok a7 dg a8 02
+            dg a0 01 dg 02 ht 1
+        09
+        putc 01 c1 02
         rg a0 regno 01 02
-        t3 a0 rg a2 0 hz 1
+        t3 a0 rg a6 0
         lr t3 08
             emit 01 72 02
             emit 01 1 02
@@ -629,7 +737,7 @@ tt eins 01 lp a9 zle 02 08
             op a0 w hs 7
             v a0 v ht op
             emit 01 v 02
-            it 1
+            zz 1
         09
         00 不是寄存器：按立即数编（add rax, imm32 → 48 05 imm）
         ag1 a0 toknum 01 02
@@ -639,24 +747,31 @@ tt eins 01 lp a9 zle 02 08
         ag2 a0 192 ht agw
         emit 01 ag2 02
         e32 01 ag1 02
-        it 1
+        zz 1
     09
     00 sub  rax, rcx
     r a0 tokeq 01 03sub03 02
     lr r 08
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
+        00 读掉指令名 sub 本身
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
         w a0 regno 01 02
         pp a0 skipws 01 pp a9 zle 02
         op a0 gbyte 01 pp 02
-        t3 a0 op a1 a9
-        lr t3 08
-            pp a0 pp ht 1
+        t5 a0 op a1 c5 a
+        lr t5 08
+            op a0 gbyte 01 01 pp 02 ht 1 02
+            t5 a0 op a1 c5 9
+            lr t5 08
+                pp a0 pp ht 2
+            09
         09
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
         rg a0 regno 01 02
-        t3 a0 rg a2 0 hz 1
+        t3 a0 rg a6 0
         lr t3 08
             emit 01 72 02
             emit 01 41 02
@@ -666,7 +781,7 @@ tt eins 01 lp a9 zle 02 08
             op a0 w hs 7
             v a0 v ht op
             emit 01 v 02
-            it 1
+            zz 1
         09
         00 立即数兜底：-128..127 用 83 /5 ib，否则用 81 /5 id
         sb1 a0 toknum 01 02
@@ -682,8 +797,8 @@ tt eins 01 lp a9 zle 02 08
             sb2 a0 232 ht sbw
             emit 01 sb2 02
             emit 01 sb1 02
-            it 1
-            it 1
+            zz 1
+            zz 1
             zz 0
         09
         00 sub r/m64, imm32 = 81 /5 id
@@ -691,25 +806,32 @@ tt eins 01 lp a9 zle 02 08
         sb2 a0 232 ht sbw
         emit 01 sb2 02
         e32 01 sb1 02
-        it 1
-        it 1
+        zz 1
+        zz 1
     09
     00 cmp  rax, rcx
     r a0 tokeq 01 03cmp03 02
     lr r 08
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
+        00 读掉指令名 cmp 本身
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
         w a0 regno 01 02
         pp a0 skipws 01 pp a9 zle 02
         op a0 gbyte 01 pp 02
-        t3 a0 op a1 a9
-        lr t3 08
-            pp a0 pp ht 1
+        t5 a0 op a1 c5 a
+        lr t5 08
+            op a0 gbyte 01 01 pp 02 ht 1 02
+            t5 a0 op a1 c5 9
+            lr t5 08
+                pp a0 pp ht 2
+            09
         09
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
         rg a0 regno 01 02
-        t3 a0 rg a2 0 hz 1
+        t3 a0 rg a6 0
         lr t3 08
             emit 01 72 02
             emit 01 57 02
@@ -719,7 +841,7 @@ tt eins 01 lp a9 zle 02 08
             op a0 w hs 7
             v a0 v ht op
             emit 01 v 02
-            it 1
+            zz 1
         09
         00 立即数兜底（cmp r/m64, imm32 = 81 /7 + imm32）
         cp1 a0 toknum 01 02
@@ -728,25 +850,32 @@ tt eins 01 lp a9 zle 02 08
         cp2 a0 248 ht w
         emit 01 cp2 02
         e32 01 cp1 02
-        it 1
-        it 1
+        zz 1
+        zz 1
     09
     00 and  rax, rcx
     r a0 tokeq 01 03and03 02
     lr r 08
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
+        00 读掉指令名 and 本身
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
         w a0 regno 01 02
         pp a0 skipws 01 pp a9 zle 02
         op a0 gbyte 01 pp 02
-        t3 a0 op a1 a9
-        lr t3 08
-            pp a0 pp ht 1
+        t5 a0 op a1 c5 a
+        lr t5 08
+            op a0 gbyte 01 01 pp 02 ht 1 02
+            t5 a0 op a1 c5 9
+            lr t5 08
+                pp a0 pp ht 2
+            09
         09
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
         rg a0 regno 01 02
-        t3 a0 rg a2 0 hz 1
+        t3 a0 rg a6 0
         lr t3 08
             emit 01 72 02
             emit 01 33 02
@@ -756,7 +885,7 @@ tt eins 01 lp a9 zle 02 08
             op a0 w hs 7
             v a0 v ht op
             emit 01 v 02
-            it 1
+            zz 1
         09
         00 立即数兜底
         ad1 a0 toknum 01 02
@@ -766,25 +895,32 @@ tt eins 01 lp a9 zle 02 08
         ad2 a0 224 ht adw
         emit 01 ad2 02
         e32 01 ad1 02
-        it 1
-        it 1
+        zz 1
+        zz 1
     09
     00 or  rax, rcx
     r a0 tokeq 01 03or03 02
     lr r 08
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
+        00 读掉指令名 or 本身
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
         w a0 regno 01 02
         pp a0 skipws 01 pp a9 zle 02
         op a0 gbyte 01 pp 02
-        t3 a0 op a1 a9
-        lr t3 08
-            pp a0 pp ht 1
+        t5 a0 op a1 c5 a
+        lr t5 08
+            op a0 gbyte 01 01 pp 02 ht 1 02
+            t5 a0 op a1 c5 9
+            lr t5 08
+                pp a0 pp ht 2
+            09
         09
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
         rg a0 regno 01 02
-        t3 a0 rg a2 0 hz 1
+        t3 a0 rg a6 0
         lr t3 08
             emit 01 72 02
             emit 01 9 02
@@ -794,7 +930,7 @@ tt eins 01 lp a9 zle 02 08
             op a0 w hs 7
             v a0 v ht op
             emit 01 v 02
-            it 1
+            zz 1
         09
         00 立即数兜底
         od1 a0 toknum 01 02
@@ -804,25 +940,32 @@ tt eins 01 lp a9 zle 02 08
         od2 a0 200 ht odw
         emit 01 od2 02
         e32 01 od1 02
-        it 1
-        it 1
+        zz 1
+        zz 1
     09
     00 xor  rax, rcx
     r a0 tokeq 01 03xor03 02
     lr r 08
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
+        00 读掉指令名 xor 本身
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
         w a0 regno 01 02
         pp a0 skipws 01 pp a9 zle 02
         op a0 gbyte 01 pp 02
-        t3 a0 op a1 a9
-        lr t3 08
-            pp a0 pp ht 1
+        t5 a0 op a1 c5 a
+        lr t5 08
+            op a0 gbyte 01 01 pp 02 ht 1 02
+            t5 a0 op a1 c5 9
+            lr t5 08
+                pp a0 pp ht 2
+            09
         09
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
         rg a0 regno 01 02
-        t3 a0 rg a2 0 hz 1
+        t3 a0 rg a6 0
         lr t3 08
             emit 01 72 02
             emit 01 49 02
@@ -832,7 +975,7 @@ tt eins 01 lp a9 zle 02 08
             op a0 w hs 7
             v a0 v ht op
             emit 01 v 02
-            it 1
+            zz 1
         09
         00 立即数兜底
         xd1 a0 toknum 01 02
@@ -842,25 +985,32 @@ tt eins 01 lp a9 zle 02 08
         xd2 a0 240 ht xdw
         emit 01 xd2 02
         e32 01 xd1 02
-        it 1
-        it 1
+        zz 1
+        zz 1
     09
     00 test  rax, rcx
     r a0 tokeq 01 03test03 02
     lr r 08
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
+        00 读掉指令名 test 本身
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
         w a0 regno 01 02
         pp a0 skipws 01 pp a9 zle 02
         op a0 gbyte 01 pp 02
-        t3 a0 op a1 a9
-        lr t3 08
-            pp a0 pp ht 1
+        t5 a0 op a1 c5 a
+        lr t5 08
+            op a0 gbyte 01 01 pp 02 ht 1 02
+            t5 a0 op a1 c5 9
+            lr t5 08
+                pp a0 pp ht 2
+            09
         09
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
         rg a0 regno 01 02
-        t3 a0 rg a2 0 hz 1
+        t3 a0 rg a6 0
         lr t3 08
             emit 01 72 02
             emit 01 133 02
@@ -870,7 +1020,7 @@ tt eins 01 lp a9 zle 02 08
             op a0 w hs 7
             v a0 v ht op
             emit 01 v 02
-            it 1
+            zz 1
         09
         00 立即数兜底
         td1 a0 toknum 01 02
@@ -880,18 +1030,12 @@ tt eins 01 lp a9 zle 02 08
         td2 a0 192 ht tdw
         emit 01 td2 02
         e32 01 td1 02
-        it 1
-        it 1
+        zz 1
+        zz 1
     09
     00 call
     r a0 tokeq 01 03call03 02
     lr r 08
-        putc 01 c5 A 02
-        puti 01 pp 02
-        putc 01 a9 02
-        puti 01 zle 02
-        putc 01 a9 02
-        putc 01 c1 02
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
         pp a0 skipws 01 pp a9 zle 02
@@ -902,11 +1046,8 @@ tt eins 01 lp a9 zle 02 08
         w a0 yu1len
         e32 01 0 02
         00 类 7 = x86 相对 32 位（目标 - (tbase+位置+4)）
-        putc 01 c5 Z 02
-        puti 01 t4 02
-        putc 01 c1 02
         putrel 01 w a9 7 a9 t4 02
-        it 1
+        zz 1
     09
     00 jmp
     r a0 tokeq 01 03jmp03 02
@@ -919,7 +1060,7 @@ tt eins 01 lp a9 zle 02 08
         w a0 yu1len
         e32 01 0 02
         putrel 01 w a9 1 a9 t4 02
-        it 1
+        zz 1
     09
     00 jz
     r a0 tokeq 01 03jz03 02
@@ -933,7 +1074,7 @@ tt eins 01 lp a9 zle 02 08
         w a0 yu1len
         e32 01 0 02
         putrel 01 w a9 1 a9 t4 02
-        it 1
+        zz 1
     09
     00 je
     r a0 tokeq 01 03je03 02
@@ -947,7 +1088,7 @@ tt eins 01 lp a9 zle 02 08
         w a0 yu1len
         e32 01 0 02
         putrel 01 w a9 1 a9 t4 02
-        it 1
+        zz 1
     09
     00 jne
     r a0 tokeq 01 03jne03 02
@@ -961,7 +1102,7 @@ tt eins 01 lp a9 zle 02 08
         w a0 yu1len
         e32 01 0 02
         putrel 01 w a9 1 a9 t4 02
-        it 1
+        zz 1
     09
     00 jb
     r a0 tokeq 01 03jb03 02
@@ -975,7 +1116,7 @@ tt eins 01 lp a9 zle 02 08
         w a0 yu1len
         e32 01 0 02
         putrel 01 w a9 1 a9 t4 02
-        it 1
+        zz 1
     09
     00 sete  al
     r a0 tokeq 01 03sete03 02
@@ -987,7 +1128,7 @@ tt eins 01 lp a9 zle 02 08
         emit 01 148 02
         v a0 192 ht w
         emit 01 v 02
-        it 1
+        zz 1
     09
     00 setne  al
     r a0 tokeq 01 03setne03 02
@@ -999,7 +1140,7 @@ tt eins 01 lp a9 zle 02 08
         emit 01 149 02
         v a0 192 ht w
         emit 01 v 02
-        it 1
+        zz 1
     09
     00 setb  al
     r a0 tokeq 01 03setb03 02
@@ -1011,7 +1152,7 @@ tt eins 01 lp a9 zle 02 08
         emit 01 146 02
         v a0 192 ht w
         emit 01 v 02
-        it 1
+        zz 1
     09
     00 setae  al
     r a0 tokeq 01 03setae03 02
@@ -1023,7 +1164,7 @@ tt eins 01 lp a9 zle 02 08
         emit 01 147 02
         v a0 192 ht w
         emit 01 v 02
-        it 1
+        zz 1
     09
     00 setbe  al
     r a0 tokeq 01 03setbe03 02
@@ -1035,7 +1176,7 @@ tt eins 01 lp a9 zle 02 08
         emit 01 150 02
         v a0 192 ht w
         emit 01 v 02
-        it 1
+        zz 1
     09
     00 seta  al
     r a0 tokeq 01 03seta03 02
@@ -1047,124 +1188,152 @@ tt eins 01 lp a9 zle 02 08
         emit 01 151 02
         v a0 192 ht w
         emit 01 v 02
-        it 1
+        zz 1
     09
     00 lea rax, [xxx]：按字符解析 [ 里面
     r a0 tokeq 01 03lea03 02
     lr r 08
+        00 lea 目标 a9 a7 基址 hz/ht 偏移 a8
+        00 读掉 lea 本身
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
+        00 读目标寄存器
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
         w a0 regno 01 02
-        00 跳过逗号
-        pp a0 skipws 01 pp a9 zle 02
-        op a0 gbyte 01 pp 02
-        t3 a0 op a1 a9
+        t3 a0 w a6 0
         lr t3 08
-            pp a0 pp ht 1
-        09
-        00 跳过 [
-        pp a0 skipws 01 pp a9 zle 02
-        op a0 gbyte 01 pp 02
-        t3 a0 op a1 a7
-        lr t3 08
-            pp a0 pp ht 1
-        09
-        pp a0 skipws 01 pp a9 zle 02
-        op a0 gbyte 01 pp 02
-        00 '[' 是 91
-        t3 a0 op a1 a7
-        lr t3 08
-            pp a0 pp ht 1
-        09
-        pp a0 skipws 01 pp a9 zle 02
-        op a0 gbyte 01 pp 02
-        t3 a0 op a1 c5 r
-        lzr a0 0
-        lr t3 08
-            00 再看后两个字符是不是 'b' 'p'（98 112）
-            lzo1 a0 pp ht 1
-            lzb a0 gbyte 01 lzo1 02
-            lzo2 a0 pp ht 2
-            lzp a0 gbyte 01 lzo2 02
-            lzr2 a0 lzb a2 c5 b
-            lzr3 a0 lzp a2 c5 p
-            lzr a0 lzr2 ht lzr3
-            00 两者都相等时 lzr=0，此时是 rbp
-            lzr4 a0 lzr a5 0
-            lzr a0 lzr4
-        09
-        lr lzr 08
-            00 rbp 开头：rbp+
-            pp a0 pp ht 3
+            00 跳过 a9
             pp a0 skipws 01 pp a9 zle 02
-            lz4 a0 gbyte 01 pp 02
-            lz5 a0 lz4 a2 c7
-            lzn a0 0
-            00 lz5=1 表示不是 '-'，此时 lzn 保持 0；是 '-' 才跳
-            lzn2 a0 1 hz lz5
-            pp2 a0 pp
-            lr lzn2 08
-                pp2 a0 pp2 ht 1
-                lzn a0 1
-            09
-            pp a0 pp2
-            lzq a0 gbyte 01 pp 02
-            pp a0 skipws 01 pp a9 zle 02
-            00 读数字 token 进 tok，再用 toknum 转值
             pp a0 readtok 01 pp a9 zle 02
-            lzv a0 toknum 01 02
-            lt1 a0 tok a7 0 a8
-            lr lzn 08
-                lzv a0 0 hz lzv
+            00 跳过 a7
+            pp a0 skipws 01 pp a9 zle 02
+            pp a0 readtok 01 pp a9 zle 02
+            00 读基址寄存器
+            pp a0 skipws 01 pp a9 zle 02
+            pp a0 readtok 01 pp a9 zle 02
+            zbase a0 regno 01 02
+            t3 a0 zbase a6 0
+            lr t3 08
+                00 读 hz 或 ht
+                pp a0 skipws 01 pp a9 zle 02
+                pp a0 readtok 01 pp a9 zle 02
+                zneg a0 tokeq 01 03hz03 02
+                00 读偏移数字
+                pp a0 skipws 01 pp a9 zle 02
+                pp a0 readtok 01 pp a9 zle 02
+                zoff a0 toknum 01 02
+                lr zneg 08
+                    zoff a0 0 hz zoff
+                09
+                00 跳过 a8
+                pp a0 skipws 01 pp a9 zle 02
+                pp a0 readtok 01 pp a9 zle 02
+                00 生成 48 8d ModRM disp8
+                emit 01 72 02
+                emit 01 141 02
+                zmod a0 zbase hs 7
+                zmod a0 zmod ht 64
+                zr2 a0 w hs 7
+                zr2 a0 zr2 hh 8
+                zmod a0 zmod ht zr2
+                emit 01 zmod 02
+                zoff a0 zoff hs 255
+                emit 01 zoff 02
+                zz 1
+            09
+        09
+    09
+    00 shl 寄存器 a9 位数
+    00   位数是 cl → 48 D3 /4
+    00   位数是数字 → 48 C1 /4 ib
+    r a0 tokeq 01 03shl03 02
+    lr r 08
+        00 读掉 shl 本身
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
+        00 读目标寄存器
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
+        w a0 regno 01 02
+        t3 a0 w a6 0
+        lr t3 08
+            00 跳过 a9
+            pp a0 skipws 01 pp a9 zle 02
+            pp a0 readtok 01 pp a9 zle 02
+            00 读真正的位数操作数
+            pp a0 skipws 01 pp a9 zle 02
+            pp a0 readtok 01 pp a9 zle 02
+            00 是 cl 吗
+            sled a0 tokeq 01 03cl03 02
+            lr sled 08
+                emit 01 72 02
+                emit 01 211 02
+                sw2 a0 w hs 7
+                swe a0 224 ht sw2
+                emit 01 swe 02
+                zz 1
+            09
+            00 是数字
+            putc 01 c5 H 02
+            ddbg a0 0
+            ll ddbg a3 toklen 08
+                putc 01 tok a7 ddbg a8 02
+                ddbg a0 01 ddbg 02 ht 1
+            09
+            putc 01 c1 02
+            sval a0 toknum 01 02
+            sw2 a0 w hs 7
+            swe a0 224 ht sw2
+            t3 a0 sval a1 1
+            lr t3 08
+                00 shl reg, 1 用简化形式 D1
+                emit 01 72 02
+                emit 01 209 02
+                emit 01 swe 02
+                zz 1
             09
             emit 01 72 02
-            emit 01 141 02
-            00 ModRM = 0x40 | (w<<3) | 5   (mod=01, rm=rbp)
-            lzw2 a0 w hs 7
-            lzw2 a0 lzw2 hh 8
-            lzw a0 69 ht lzw2
-            emit 01 lzw 02
-            lzx a0 lzv hs 255
-            emit 01 lzx 02
-            it 1
-        09
-        00 其他：单个寄存器
-        pp a0 readtok 01 pp a9 zle 02
-        rg a0 regno 01 02
-        t3 a0 rg a2 0 hz 1
-        lr t3 08
-            emit 01 72 02
-            emit 01 141 02
-            op a0 rg hs 7
-            v a0 0 ht op
-            v a0 v ht w
-            emit 01 v 02
-        it 1
+            emit 01 193 02
+            emit 01 swe 02
+            emit 01 sval 02
+            zz 1
         09
     09
     00 movzx rax, byte ptr [rax]
     r a0 tokeq 01 03movzx03 02
     lr r 08
+        00 movzx 目标 a9 源寄存器（al 之类）
+        00 读掉 movzx 本身
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
+        00 读目标
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
         w a0 regno 01 02
-        pp a0 skipws 01 pp a9 zle 02
-        pp a0 readtok 01 pp a9 zle 02
-        pp a0 skipws 01 pp a9 zle 02
-        pp a0 readtok 01 pp a9 zle 02
-        pp a0 skipws 01 pp a9 zle 02
-        pp a0 readtok 01 pp a9 zle 02
-        rg a0 regno 01 02
-        rg2 a0 rg a1 0
-        rg2 a0 rg2 hh 7
-        rg2 a0 rg2 ht 192
-        w2 a0 w dh 3
-        mz a0 rg2 ht w2
-        emit 01 72 02
-        emit 01 15 02
-        emit 01 182 02
-        emit 01 mz 02
-        it 1
+        t3 a0 w a6 0
+        lr t3 08
+            00 跳过 a9
+            pp a0 skipws 01 pp a9 zle 02
+            pp a0 readtok 01 pp a9 zle 02
+            00 读源（al 之类，取首字母对应的 64 位寄存器）
+            pp a0 skipws 01 pp a9 zle 02
+            pp a0 readtok 01 pp a9 zle 02
+            rg a0 regno 01 02
+            t3 a0 rg a6 0
+            lr t3 08
+                rg2 a0 rg hs 7
+                rg2 a0 rg2 hh 8
+                rg2 a0 rg2 ht 192
+                w2 a0 w hs 7
+                mz a0 rg2 ht w2
+                emit 01 72 02
+                emit 01 15 02
+                emit 01 182 02
+                emit 01 mz 02
+                zz 1
+            09
+        09
     09
     00 add rax, 数字
     r a0 tokeq 01 03add03 02
@@ -1186,7 +1355,7 @@ tt eins 01 lp a9 zle 02 08
             ai4 a0 5 ht w
             emit 01 ai4 02
             e32 01 ai3 02
-            it 1
+            zz 1
         09
     09
     00 sub rax, 数字
@@ -1208,7 +1377,7 @@ tt eins 01 lp a9 zle 02 08
             ai4 a0 5 ht w
             emit 01 ai4 02
             e32 01 ai3 02
-            it 1
+            zz 1
         09
     09
     00 cmp rax, 数字
@@ -1230,7 +1399,7 @@ tt eins 01 lp a9 zle 02 08
             ai4 a0 5 ht w
             emit 01 ai4 02
             e32 01 ai3 02
-            it 1
+            zz 1
         09
     09
     00 and rax, 数字
@@ -1252,12 +1421,15 @@ tt eins 01 lp a9 zle 02 08
             ai4 a0 5 ht w
             emit 01 ai4 02
             e32 01 ai3 02
-            it 1
+            zz 1
         09
     09
     00 or rax, 数字
     r a0 tokeq 01 03or03 02
     lr r 08
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
+        00 读掉指令名 or 本身
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
         w a0 regno 01 02
@@ -1273,7 +1445,7 @@ tt eins 01 lp a9 zle 02 08
             ai4 a0 5 ht w
             emit 01 ai4 02
             e32 01 ai3 02
-            it 1
+            zz 1
         09
     09
     00 xor rax, 数字
@@ -1295,7 +1467,7 @@ tt eins 01 lp a9 zle 02 08
             ai4 a0 5 ht w
             emit 01 ai4 02
             e32 01 ai3 02
-            it 1
+            zz 1
         09
     09
     00 test rax, 数字
@@ -1317,72 +1489,94 @@ tt eins 01 lp a9 zle 02 08
             ai4 a0 5 ht w
             emit 01 ai4 02
             e32 01 ai3 02
-            it 1
+            zz 1
         09
     09
 
     00 imul rax, reg  （imul r64, r64）
     r a0 tokeq 01 03imul03 02
     lr r 08
+        00 imul 目标 a9 源   →  48 0f af ModRM
+        00 读掉 imul 本身
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
+        00 读目标
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
         w a0 regno 01 02
-        pp a0 skipws 01 pp a9 zle 02
-        op a0 gbyte 01 pp 02
-        pp a0 pp ht 1
-        pp a0 skipws 01 pp a9 zle 02
-        pp a0 readtok 01 pp a9 zle 02
-        rg a0 regno 01 02
-        emit 01 72 02
-        emit 01 15 02
-        emit 01 175 02
-        op a0 rg hs 7
-        op a0 op hh 8
-        v a0 192 ht op
-        op a0 w hs 7
-        v a0 v ht op
-        emit 01 v 02
-        it 1
+        t3 a0 w a6 0
+        lr t3 08
+            00 跳过 a9
+            pp a0 skipws 01 pp a9 zle 02
+            pp a0 readtok 01 pp a9 zle 02
+            00 读源
+            pp a0 skipws 01 pp a9 zle 02
+            pp a0 readtok 01 pp a9 zle 02
+            rg a0 regno 01 02
+            t3 a0 rg a6 0
+            lr t3 08
+                emit 01 72 02
+                emit 01 15 02
+                emit 01 175 02
+                op a0 w hs 7
+                op a0 op hh 8
+                v a0 192 ht op
+                op a0 rg hs 7
+                v a0 v ht op
+                emit 01 v 02
+                zz 1
+            09
+        09
     09
     00 div reg
     r a0 tokeq 01 03div03 02
     lr r 08
+        00 读掉 div 本身
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
         rg a0 regno 01 02
-        emit 01 72 02
-        emit 01 247 02
-        op a0 rg hs 7
-        op a0 op hh 8
-        v a0 240 ht op
-        emit 01 v 02
-        it 1
+        t3 a0 rg a6 0
+        lr t3 08
+            emit 01 72 02
+            emit 01 247 02
+            op a0 rg hs 7
+            v a0 240 ht op
+            emit 01 v 02
+            zz 1
+        09
     09
     00 mov [rbp±off], reg  → 48 89 ModRM disp8
+    putc 01 c5 Y 02
     msok a0 0
     r a0 tokeq 01 03mov03 02
+    puti 01 r 02
+    putc 01 c1 02
     msp a0 pp
     lr r 08
         pp a0 skipws 01 pp a9 zle 02
         msb a0 gbyte 01 pp 02
-        msb2 a0 msb a1 a7
+        msb2 a0 msb a1 c5 a
         lr msb2 08
-            msok a0 1
+            msb a0 gbyte 01 01 pp 02 ht 1 02
+            msb2 a0 msb a1 c5 7
+            lr msb2 08
+                msok a0 1
+            09
         09
     09
     t3 a0 msok a1 1
     lr t3 08
-        00 第一个操作数是 [ 开头：解析 [rbp±N]
+        00 第一个操作数是 a7 开头：解析 a7 rbp hz N a8
         pp a0 msp
         pp a0 skipws 01 pp a9 zle 02
-        pp a0 pp ht 1
+        pp a0 pp ht 2
         pp a0 skipws 01 pp a9 zle 02
-        msr a0 gbyte 01 pp 02
-        msbp a0 1 hz 1
-        msbp a0 msbp hs 1
-        pp a0 pp ht 3
+        pp a0 readtok 01 pp a9 zle 02
+        pp a0 skipws 01 pp a9 zle 02
         mssg a0 gbyte 01 pp 02
-        msneg a0 mssg a1 c7
+        msneg a0 mssg a1 c5 h
         pp a0 pp ht 1
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
@@ -1391,11 +1585,9 @@ tt eins 01 lp a9 zle 02 08
         mspn a0 1 hz msneg
         msval a0 msv hh msneg
         msval a0 msval ht msn hh mspn
-        00 跳过剩下的 ] 和 ,
+        00 跳过 a8 和 a9
         pp a0 skipws 01 pp a9 zle 02
-        pp a0 pp ht 1
-        pp a0 skipws 01 pp a9 zle 02
-        pp a0 pp ht 1
+        pp a0 readtok 01 pp a9 zle 02
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
         msrg a0 regno 01 02
@@ -1405,21 +1597,43 @@ tt eins 01 lp a9 zle 02 08
         msmod a0 msmod ht 69
         emit 01 msmod 02
         emit 01 msval 02
-        it 1
+        zz 1
     09
     00 mov reg, ...
     r a0 tokeq 01 03mov03 02
+    putc 01 c5 U 02
+    puti 01 r 02
+    putc 01 c1 02
     lr r 08
+        putc 01 c5 T 02
         pp a0 skipws 01 pp a9 zle 02
         pp a0 readtok 01 pp a9 zle 02
+        00 读掉指令名 mov 本身
+        putc 01 c5 S 02
+        pp a0 skipws 01 pp a9 zle 02
+        pp a0 readtok 01 pp a9 zle 02
+        putc 01 c5 V 02
+        tz dv a0 0
+        ll dv a3 toklen 08
+            putc 01 tok a7 dv a8 02
+            dv a0 01 dv 02 ht 1
+        09
+        putc 01 c1 02
         w a0 regno 01 02
-        t3 a0 w a2 0 hz 1
+        putc 01 c5 M 02
+        puti 01 w 02
+        putc 01 c1 02
+        t3 a0 w a6 0
         lr t3 08
             pp a0 skipws 01 pp a9 zle 02
             op a0 gbyte 01 pp 02
-            t3 a0 op a1 a9
-            lr t3 08
-                pp a0 pp ht 1
+            t5 a0 op a1 c5 a
+            lr t5 08
+                op a0 gbyte 01 01 pp 02 ht 1 02
+                t5 a0 op a1 c5 9
+                lr t5 08
+                    pp a0 pp ht 2
+                09
             09
             pp a0 skipws 01 pp a9 zle 02
             pp a0 readtok 01 pp a9 zle 02
@@ -1441,11 +1655,14 @@ tt eins 01 lp a9 zle 02 08
                 mvw a0 yu1len
                 e32 01 0 02
                 putrel 01 mvw a9 0 a9 mvs 02
-                it 1
+                zz 1
             09
             00 再看是不是 [reg]
             mvb a0 gbyte 01 mv1 02
             mvc a0 mvb a1 a7
+            putc 01 c5 W 02
+            puti 01 mvc 02
+            putc 01 c1 02
             lr mvc 08
                 pp a0 skipws 01 pp a9 zle 02
                 op a0 gbyte 01 pp 02
@@ -1469,10 +1686,20 @@ tt eins 01 lp a9 zle 02 08
                 lr mvr5 08
                     emit 01 0 02
                 09
-                it 1
+                zz 1
             09
+            00 第二个操作数：tok 已经是它了（前面读过）
+            putc 01 c5 X 02
+            puti 01 toklen 02
+            putc 01 c5 t 02
+            ddbg a0 0
+            ll ddbg a3 toklen 08
+                putc 01 tok a7 ddbg a8 02
+                ddbg a0 01 ddbg 02 ht 1
+            09
+            putc 01 c1 02
             rg a0 regno 01 02
-            t3 a0 rg a2 0 hz 1
+            t3 a0 rg a6 0
             lr t3 08
                 emit 01 72 02
                 emit 01 137 02
@@ -1482,9 +1709,12 @@ tt eins 01 lp a9 zle 02 08
                 op a0 w hs 7
                 v a0 v ht op
                 emit 01 v 02
-                it 1
+                zz 1
             09
             v a0 toknum 01 02
+            putc 01 c5 G 02
+            puti 01 v 02
+            putc 01 c1 02
             t3 a0 v a6 0
             lr t3 08
                 emit 01 72 02
@@ -1492,11 +1722,11 @@ tt eins 01 lp a9 zle 02 08
                 op a0 192 ht w
                 emit 01 op 02
                 e32 01 v 02
-                it 1
+                zz 1
             09
         09
     09
-    it 0
+    zz 0
 09
 
 
@@ -1630,7 +1860,7 @@ tt rtinit 01 02 08                        00 填运行时机器码
 09                                            00 函数结束
 
 
-tt emit_rt 01 02 08                       00 把运行时机器码和符号写进去
+tt emitrt 01 02 08                       00 把运行时机器码和符号写进去
     tz i a0 0                             00 循环计数
     tz b a0 0                             00 读出的字节
     tz rtbase a0 0                        00 运行时代码基址
@@ -1679,29 +1909,29 @@ tt wrj 01 02 08
     tz p a0 0
     tz pp a0 0
     tz t3 a0 0
-    emit_rt 01 02
+    emitrt 01 02
     at a0 0
     00 道标 GUAFANG1
-    hdr a7 0 a8 a0 71
-    hdr a7 1 a8 a0 85
-    hdr a7 2 a8 a0 65
-    hdr a7 3 a8 a0 70
-    hdr a7 4 a8 a0 65
-    hdr a7 5 a8 a0 78
-    hdr a7 6 a8 a0 71
-    hdr a7 7 a8 a0 49
+    hdr a7 0 a8 a0 c5 G
+    hdr a7 1 a8 a0 c5 U
+    hdr a7 2 a8 a0 c5 A
+    hdr a7 3 a8 a0 c5 F
+    hdr a7 4 a8 a0 c5 A
+    hdr a7 5 a8 a0 c5 N
+    hdr a7 6 a8 a0 c5 G
+    hdr a7 7 a8 a0 c5 1
     at a0 8
     00 卦象 21
     put64 01 at a9 21 02
     at a0 16
-    00 区长1 = yu0 长度（数据）
-    put64 01 at a9 yu0len 02
-    at a0 24
-    00 区长2 = yu1 长度（代码）
+    00 +16 = yu1 长（阳，代码）
     put64 01 at a9 yu1len 02
-    at a0 32
-    00 区长3 = he 长度（只读）
+    at a0 24
+    00 +24 = he 长（和，只读）
     put64 01 at a9 helen 02
+    at a0 32
+    00 +32 = yu0 长（阴，数据）
+    put64 01 at a9 yu0len 02
     at a0 40
     00 符号数
     put32 01 at a9 nlab 02
@@ -1710,7 +1940,7 @@ tt wrj 01 02 08
     put32 01 at a9 nrel 02
     at a0 48
     00 架构 x
-    put32 01 at a9 120 02
+    put32 01 at a9 c5 x 02
     at a0 52
     00 世代 1
     put32 01 at a9 1 02
@@ -1974,7 +2204,7 @@ tt scancomm 01 zpp a9 zle a9 zcc 02 08
             lr k6 08
                 ls
             09
-            k3 a0 k3 hz 48
+            k3 a0 k3 hz c5 0
             k6 a0 k3 a3 0
             lr k6 08
                 ls
@@ -2006,6 +2236,9 @@ tt scancomm 01 zpp a9 zle a9 zcc 02 08
 tt main 01 argv 02 08
     tz wmn a0 0
     tz wmn2 a0 0
+    tz t5 a0 0
+    tz t6 a0 0
+    tz t7 a0 0
     tz jd a0 0
     tz jc a0 0
     tz jis a0 0
@@ -2057,9 +2290,7 @@ tt main 01 argv 02 08
     tz cmis a0 0
     tz cmc2 a0 0
     tz lc a0 0
-    putc 01 c5 2 02
     t4 a0 argv a7 1 a8
-    putc 01 c5 3 02
     00 卦方写法：jian 源.g 、 输出.j
     jd a0 argv a7 2 a8
     00 argv[2] 可能为空（老写法没给输出），先判空再读
@@ -2117,6 +2348,7 @@ tt main 01 argv 02 08
     09
     00 道标过了：文本内容从偏移 64 开始
     src a0 src ht 64
+    srclen a0 srclen hz 64
     00 argv[4] 是 .ng 模块：读了就把缓冲指针存 ngnum（0 表示没给）
     ngargs a0 argv a7 4 a8
     lr ngargs 08
@@ -2134,9 +2366,6 @@ tt main 01 argv 02 08
     nlab a0 0
     nrel a0 0
     li a0 0
-    putc 01 c5 V 02
-    puti 01 srclen 02
-    putc 01 c1 02
     ll li a3 srclen 08
         00 找行尾 le
         le a0 li
@@ -2164,58 +2393,87 @@ tt main 01 argv 02 08
             Cn
         09
     
-    00 .section / .asciz / .comm：调独立函数
+    00 ============ 纯血3 主循环 ============
+    00 标准顺序：先切词（readtok）→ 再判断（tokeq）→ 最后处理
+    00 第一刀：段头 08 yu0 09（按字节认，不看 tok）
     sv a0 scansect 01 pp a9 le a9 cc 02
     t3 a0 sv a1 1
     lr t3 08
         li a0 le ht 1
         Cn
     09
-    sv a0 scanasc 01 pp a9 le a9 cc 02
-    t3 a0 sv a1 1
+
+    00 第二刀：先切第一个词，填进 tok
+    t6 a0 pp
+    t6 a0 readtok 01 t6 a9 le 02
+    putc 01 c5 T 02
+    puti 01 toklen 02
+    putc 01 c1 02
+
+    00 第三刀：按 tok 判断
+    00 zh 名字 → 函数定义
+    t5 a0 tokeq 01 03zh03 02
+    t3 a0 t5 a1 1
     lr t3 08
-        li a0 le ht 1
-        Cn
-    09
-    sv a0 scancomm 01 pp a9 le a9 cc 02
-    t3 a0 sv a1 1
-    lr t3 08
+        t6 a0 skipws 01 t6 a9 le 02
+        t7 a0 t6
+        t6 a0 readtok 01 t6 a9 le 02
+        t2 a0 t6 hz t7
+        putlab 01 t7 a9 t2 02
         li a0 le ht 1
         Cn
     09
 
-    00 以点开头的伪指令，前面 scan 都没认领的，一律跳过
-    t3 a0 cc a1 b0         00 cc 是点吗
-    lr t3 08               00 是点就跳过这行
-        li a0 le ht 1      00 行首移到下一行
-        Cn                 00 continue
+    00 lab 名字 → 标签
+    t5 a0 tokeq 01 03lab03 02
+    t3 a0 t5 a1 1
+    lr t3 08
+        t6 a0 skipws 01 t6 a9 le 02
+        t7 a0 t6
+        t6 a0 readtok 01 t6 a9 le 02
+        t2 a0 t6 hz t7
+        putlab 01 t7 a9 t2 02
+        li a0 le ht 1
+        Cn
     09
 
-    00 标号：看看这一行是不是 名字:
-        t4 a0 pp
-        ll t4 a3 le 08
-            cc a0 gbyte 01 t4 02
-            t3 a0 cc a1 b4
-            lr t3 08
-                ls
-            09
-            t4 a0 t4 ht 1
-        09
-        t3 a0 t4 a3 le
-        lr t3 08
-            t2 a0 t4 hz pp
-            putlab 01 pp a9 t2 02
-            li a0 t4 ht 1
-            Cn
-        09
-        00 是指令：取第一个词
-        wmn a0 pp
-        pp a0 readtok 01 pp a9 le 02
-        eins 01 wmn a9 le 02
+    00 ts 名字 大小 → 全局变量
+    t5 a0 tokeq 01 03ts03 02
+    t3 a0 t5 a1 1
+    lr t3 08
+        t6 a0 skipws 01 t6 a9 le 02
+        t7 a0 t6
+        t6 a0 readtok 01 t6 a9 le 02
+        t2 a0 t6 hz t7
+        gsize a7 nglob a8 a0 8
+        gpos a7 nglob a8 a0 0
+        ginit a7 nglob a8 a0 0
+        nglob a0 nglob ht 1
         li a0 le ht 1
+        Cn
     09
-    putc 01 c5 W 02
+
+    00 dd 03...03 → 字符串
+    t5 a0 tokeq 01 03dd03 02
+    t3 a0 t5 a1 1
+    lr t3 08
+        t6 a0 skipws 01 t6 a9 le 02
+        t6 a0 readtok 01 t6 a9 le 02
+        t2 a0 toklen
+        strpos a7 nstr a8 a0 t6
+        slen a7 nstr a8 a0 t2
+        nstr a0 nstr ht 1
+        li a0 le ht 1
+        Cn
+    09
+
+    00 其余：指令
+    wmn a0 pp
+    pp a0 readtok 01 pp a9 le 02
+    eins 01 wmn a9 le 02
+    li a0 le ht 1
+    Cn
+    09
     wrj 01 02
-    putc 01 c5 X 02
     zz 0
 09

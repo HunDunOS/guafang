@@ -25,14 +25,13 @@ ts elno a0 0
 ts pdepth a0 0
 ts estop a0 0
 00 查全用：命中索引+1（0 表示没找到）
-ts allhit a0 0
 ts allidx a0 0
 00 命名铁律命中时置 1：不写产物文件
 ts badname a0 0
 
 tf bittab a7 300000 a8
 tf lentab a7 300000 a8
-tf outbuf a7 2097152 a8
+tf outbuf a7 2097152 a8 w1
 tf nmpos a7 20000 a8
 tf nmlen a7 20000 a8
 tf slotpos a7 20000 a8
@@ -67,7 +66,7 @@ tt streq 01 sa a9 sb 02 08
     tz zz1 a0 0
     si a0 0
     sok a0 1
-    ll 01 1 02 a3 2 08
+    ll si a3 256 08
         pa a0 sa ht si
         ca a0 fh 01 pa 02
         pb a0 sb ht si
@@ -88,25 +87,6 @@ tt streq 01 sa a9 sb 02 08
     zz sok
 09
 
-00 ============ 命令行开关：sa 是开关串，返回位码 ============
-tt swflag 01 sa 02 08
-    tz r a0 0
-    tz t a0 0
-    r a0 0
-    t a0 streq 01 sa a9 01 03-wt03 02 02
-    lr t 08
-        r a0 1
-    09
-    t a0 streq 01 sa a9 01 03-mk03 02 02
-    lr t 08
-        r a0 2
-    09
-    t a0 streq 01 sa a9 01 03-o03 02 02
-    lr t 08
-        r a0 16
-    09
-    zz r
-09
 
 tt isws 01 c 02 08
     tz r a0 0
@@ -213,7 +193,7 @@ tt puthdr 01 02 08
     00 重定位数（暂 0）
     outbuf a7 44 a8 a0 0
     00 架构 x
-    outbuf a7 48 a8 a0 120
+    outbuf a7 48 a8 a0 c5 x
     00 世代 3
     outbuf a7 52 a8 a0 3
     00 头印（暂 0，后面补）
@@ -222,65 +202,6 @@ tt puthdr 01 02 08
 09
 
 00 ══════ 表达式求值 ══════
-00 求值(k)：求第 k 个记号的值，返回数值
-00   纯数字   → 返回数字本身
-00   纯变量   → 返回它槽位里存的值
-00   找不到   → 返回 0
-tt eval 01 k 02 08
-    tz q1 a0 0
-    tz t a0 0
-    tz L1 a0 0
-    tz p a0 0
-    tz c a0 0
-    tz d a0 0
-    tz v a0 0
-    tz r a0 0
-    tz q2 a0 0
-    tz slv a0 0
-    tz i a0 0
-    tz num a0 0
-
-    00 第一个字节是数字（c5 0 到 c5 9）就是数字字面量
-    c a0 head 01 k 02
-    c a0 01 c 02 hs 255
-    v a0 0
-    t a0 01 c 02 a6 c5 0
-    lr t 08
-        t a0 01 c 02 a5 c5 9
-        lr t 08
-            00 逐位累加：数 = 数*10 + (c 减 c5 0)
-            L1 a0 getlen 01 k 02
-            ll 08
-                t a0 01 i 02 a1 L1
-                lr t 08 ls 09
-                q1 a0 01 p 02 ht i
-                c a0 bytes 01 k a9 i 02
-                c a0 01 c 02 hz c5 0
-                num a0 01 num 02 hh 10
-                num a0 01 num 02 ht c
-                i a0 01 i 02 ht 1
-            09
-            zz num
-        09
-    09
-
-    00 不是数字：当变量名，查槽位
-    slot a0 lookup 01 k 02
-    t a0 01 slot 02 a1 0
-    lr t 08
-        zz 0
-    09
-    00 跨帧读调用者(fn_主)槽位的值：
-    00   求值栈帧 sub rsp,96 → rsp+96 = 本帧 rbp；[rbp] = 调用者 rbp
-    00   [调用者rbp - 槽] = 目标变量
-    p a0 fr
-    p a0 01 p 02 ht 96
-    v a0 fh 01 p 02
-    p a0 01 v 02 hz slot
-    v a0 fh 01 p 02
-    zz v
-09
-
 00 取第 k 个记号的第 j 个字节
 tt bytes 01 kk a9 j 02 08
     tz p a0 0
@@ -301,6 +222,7 @@ tt head 01 k 02 08
     p a0 gettok 01 k 02
     p a0 01 buf 02 ht p
     p a0 fh 01 p 02
+    p a0 01 p 02 hs 255
     zz p
 09
 
@@ -667,9 +589,9 @@ tt mgl 01 k 02 08
         done a0 0
         v a0 fh 01 01 p ht i 02 02
         v a0 01 v 02 hs 255
-        t a0 01 v 02 a6 97
+        t a0 01 v 02 a6 c5 a
         lr t 08
-            f a0 01 v 02 a5 122
+            f a0 01 v 02 a5 c5 z
             lr f 08
                 putb 01 v 02
                 done a0 1
@@ -699,7 +621,7 @@ tt mgl 01 k 02 08
         09
         t a0 01 done 02 a1 0
         lr t 08
-            f a0 01 v 02 a1 95
+            f a0 01 v 02 a1 c4
             lr f 08
                 putb 01 v 02
                 done a0 1
@@ -707,7 +629,7 @@ tt mgl 01 k 02 08
         09
         t a0 01 done 02 a1 0
         lr t 08
-            putb 01 95 02
+            putb 01 c4 02
             hex2 01 v 02
         09
         i a0 01 i 02 ht 1
@@ -754,7 +676,7 @@ tt str2num 01 k 02 08
     lr t 08
         ch2 a0 fh 01 01 p ht 1 02 02
         ch2 a0 01 ch2 02 hs 255
-        t a0 01 ch2 02 a1 120
+        t a0 01 ch2 02 a1 c5 x
         f a0 01 ch2 02 a1 88
         t a0 01 t 02 hr 01 f 02
         lr t 08
@@ -771,8 +693,8 @@ tt str2num 01 k 02 08
                     v a0 01 v 02 hh 16
                     v a0 01 v 02 ht 01 ch2 02
                 09
-                t a0 01 ch2 02 a6 97
-                f a0 01 ch2 02 a5 102
+                t a0 01 ch2 02 a6 c5 a
+                f a0 01 ch2 02 a5 c5 f
                 t a0 01 t 02 hs 01 f 02
                 lr t 08
                     ch2 a0 01 ch2 02 hz 87
@@ -827,17 +749,17 @@ tt regstr 01 k 02 08
     tz d a0 0
     tz c a0 0
     tz q1 a0 0
+    tz rgw a0 0
+    tz rgd a0 0
+    tz rgb a0 0
     p a0 gettok 01 k 02
     L a0 getlen 01 k 02
     00 定界符宽度：03..03 两端各 2 字节，34..34 两端各 1 字节
-    tz rgw a0 0
-    tz rgd a0 0
     c a0 bytes 01 k a9 0 02
     rgw a0 c a1 48
     rgd a0 1 ht rgw
     d a0 rgd hh 2
     q1 a0 p ht rgd
-    tz rgb a0 0
     rgb a0 01 buf 02
     q1 a0 rgb ht q1
     strpos a7 nstr a8 a0 q1
@@ -851,15 +773,15 @@ tt regstr 01 k 02 08
 tt isname 01 c 02 08
     tz t a0 0
     tz f a0 0
-    t a0 01 c 02 a6 97
-    f a0 01 c 02 a5 122
+    t a0 01 c 02 a6 c5 a
+    f a0 01 c 02 a5 c5 z
     t a0 01 t 02 hs 01 f 02
     f a0 01 c 02 a6 65
     lr f 08
         f a0 01 c 02 a5 90
         t a0 01 t 02 hr 01 f 02
     09
-    f a0 01 c 02 a1 95
+    f a0 01 c 02 a1 c4
     t a0 01 t 02 hr 01 f 02
     f a0 01 c 02 a6 128
     t a0 01 t 02 hr 01 f 02
@@ -903,7 +825,7 @@ tt putnumtok 01 k 02 08
         t a0 01 c 02 a1 48
         lr t 08
             c a0 bytes 01 k a9 1 02
-            t a0 01 c 02 a1 120
+            t a0 01 c 02 a1 c5 x
             v a0 01 c 02 a1 88
             t a0 01 t 02 hr 01 v 02
             lr t 08
@@ -953,7 +875,7 @@ tt istype 01 k 02 08
     c a0 01 c 02 hs 255
     00 单字符：z(122) J(74) M(77) S(83) H(72) T(84)
     lr 01 L 02 a1 1 08
-        lr 01 c 02 a1 122 08 zz 1 09
+        lr 01 c 02 a1 c5 z 08 zz 1 09
         lr 01 c 02 a1 74 08 zz 1 09
         lr 01 c 02 a1 77 08 zz 1 09
         lr 01 c 02 a1 83 08 zz 1 09
@@ -1090,7 +1012,7 @@ tt ffgen 01 k 02 08
     wstr 01 03push rax03 02
     putb 01 10 02
     00 看 e+1 是不是逗号 a9（首字节 97）
-    t a0 isbyte 01 e a9 1 a9 97 02
+    t a0 isbyte 01 e a9 c5 a a9 c5 9 02
     lr t 08
         00 有逗号：ff 数组 a9 下标
         e a0 01 e 02 ht 2
@@ -1141,7 +1063,7 @@ tt twoop 01 op 02 08
     wstr 01 03pop rax03 02
     putb 01 10 02
     00 a1~a6 comparison ops: emit cmp + setcc + movzx directly
-    t a0 01 c 02 a1 97
+    t a0 01 c 02 a1 c5 a
     lr t 08
         00 c == 97 means a0-a9 family
         t a0 01 q2 02 a6 48
@@ -1189,46 +1111,46 @@ tt twoop 01 op 02 08
         09
     09
     00 算术与位运算
-    t a0 01 c 02 a1 104
+    t a0 01 c 02 a1 c5 h
     lr t 08
-        lr 01 q2 02 a1 116 08
+        lr 01 q2 02 a1 c5 t 08
             putb 01 9 02
             wstr 01 03add rax a9 rcx03 02
             putb 01 10 02
             zz 0
         09
-        lr 01 q2 02 a1 122 08
+        lr 01 q2 02 a1 c5 z 08
             putb 01 9 02
             wstr 01 03sub rax a9 rcx03 02
             putb 01 10 02
             zz 0
         09
-        lr 01 q2 02 a1 104 08
+        lr 01 q2 02 a1 c5 h 08
             putb 01 9 02
             wstr 01 03imul rax a9 rcx03 02
             putb 01 10 02
             zz 0
         09
-        lr 01 q2 02 a1 115 08
+        lr 01 q2 02 a1 c5 s 08
             putb 01 9 02
             wstr 01 03and rax a9 rcx03 02
             putb 01 10 02
             zz 0
         09
-        lr 01 q2 02 a1 114 08
+        lr 01 q2 02 a1 c5 r 08
             putb 01 9 02
             wstr 01 03or rax a9 rcx03 02
             putb 01 10 02
             zz 0
         09
-        lr 01 q2 02 a1 100 08
+        lr 01 q2 02 a1 c5 d 08
             putb 01 9 02
             wstr 01 03xor rax a9 rcx03 02
             putb 01 10 02
             zz 0
         09
         00 hl 除法 / hf 取模：xor rdx,rdx; div rcx
-        f a0 01 q2 02 a1 108
+        f a0 01 q2 02 a1 c5 l
         lr f 08
             putb 01 9 02
             wstr 01 03xor rdx a9 rdx03 02
@@ -1238,7 +1160,7 @@ tt twoop 01 op 02 08
             putb 01 10 02
             zz 0
         09
-        f a0 01 q2 02 a1 102
+        f a0 01 q2 02 a1 c5 f
         lr f 08
             putb 01 9 02
             wstr 01 03xor rdx a9 rdx03 02
@@ -1253,15 +1175,15 @@ tt twoop 01 op 02 08
         09
     09
     00 dh 左移 / dl 右移：量在 cl（gfx binop_emit 口径）
-    t a0 01 c 02 a1 100
+    t a0 01 c 02 a1 c5 d
     lr t 08
-        lr 01 q2 02 a1 104 08
+        lr 01 q2 02 a1 c5 h 08
             putb 01 9 02
             wstr 01 03shl rax a9 cl03 02
             putb 01 10 02
             zz 0
         09
-        lr 01 q2 02 a1 108 08
+        lr 01 q2 02 a1 c5 l 08
             putb 01 9 02
             wstr 01 03shr rax a9 cl03 02
             putb 01 10 02
@@ -1413,12 +1335,12 @@ tt mb 01 k 02 08
     e a0 k
     d a0 0
     ll 01 e 02 a3 01 cnt 02 08
-        t a0 isbyte 01 e a9 97 a9 55 02
+        t a0 isbyte 01 e a9 c5 a a9 55 02
         lr t 08
             bv a0 d ht 1
             d a0 bv
         09
-        t a0 isbyte 01 e a9 97 a9 56 02
+        t a0 isbyte 01 e a9 c5 a a9 56 02
         lr t 08
             bv a0 d hz 1
             d a0 bv
@@ -1445,7 +1367,7 @@ tt u08 01 k 02 08
             e a0 mp 01 e 02
             Cn
         09
-        t a0 isbyte 01 e a9 97 a9 55 02
+        t a0 isbyte 01 e a9 c5 a a9 55 02
         lr t 08
             e a0 mb 01 e 02
             Cn
@@ -1470,18 +1392,18 @@ tt aend 01 k 02 08
         e a0 mp 01 k 02
         zz e
     09
-    t a0 isbyte 01 k a9 102 a9 114 02
+    t a0 isbyte 01 k a9 c5 f a9 c5 r 02
     lr t 08 zz e 09
     t a0 isbyte 01 e a9 48 a9 49 02
     lr t 08
         e a0 mp 01 e 02
         zz e
     09
-    t a0 isbyte 01 e a9 97 a9 55 02
+    t a0 isbyte 01 e a9 c5 a a9 55 02
     lr t 08
         e a0 mb 01 e 02
         ll 01 e 02 a3 01 cnt 02 08
-            t a0 isbyte 01 e a9 97 a9 55 02
+            t a0 isbyte 01 e a9 c5 a a9 55 02
             lr 01 t 02 a1 0 08 ls 09
             e a0 mb 01 e 02
         09
@@ -1494,37 +1416,37 @@ tt aend 01 k 02 08
 tt isop 01 k 02 08
     tz q a0 0
     tz t a0 0
-    t a0 isbyte 01 k a9 104 a9 116 02
+    t a0 isbyte 01 k a9 c5 h a9 c5 t 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 104 a9 122 02
+    t a0 isbyte 01 k a9 c5 h a9 c5 z 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 104 a9 104 02
+    t a0 isbyte 01 k a9 c5 h a9 c5 h 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 104 a9 108 02
+    t a0 isbyte 01 k a9 c5 h a9 c5 l 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 104 a9 102 02
+    t a0 isbyte 01 k a9 c5 h a9 c5 f 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 104 a9 115 02
+    t a0 isbyte 01 k a9 c5 h a9 c5 s 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 104 a9 114 02
+    t a0 isbyte 01 k a9 c5 h a9 c5 r 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 104 a9 100 02
+    t a0 isbyte 01 k a9 c5 h a9 c5 d 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 100 a9 104 02
+    t a0 isbyte 01 k a9 c5 d a9 c5 h 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 100 a9 108 02
+    t a0 isbyte 01 k a9 c5 d a9 c5 l 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 97 a9 49 02
+    t a0 isbyte 01 k a9 c5 a a9 49 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 97 a9 50 02
+    t a0 isbyte 01 k a9 c5 a a9 50 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 97 a9 53 02
+    t a0 isbyte 01 k a9 c5 a a9 53 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 97 a9 54 02
+    t a0 isbyte 01 k a9 c5 a a9 54 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 97 a9 51 02
+    t a0 isbyte 01 k a9 c5 a a9 51 02
     lr t 08 q a0 1 09
-    t a0 isbyte 01 k a9 97 a9 52 02
+    t a0 isbyte 01 k a9 c5 a a9 52 02
     lr t 08 q a0 1 09
     t a0 is1 01 k a9 38 02
     lr t 08 q a0 1 09
@@ -1562,7 +1484,7 @@ tt stmtend 01 k 02 08
         e a0 01 k 02 ht 2
         r a0 e
         00 初值：ts 名 a0 数字
-        t a0 isbyte 01 e a9 97 a9 48 02
+        t a0 isbyte 01 e a9 c5 a a9 48 02
         lr t 08
             e a0 01 e 02 ht 2
             r a0 e
@@ -1606,7 +1528,7 @@ tt stmtend 01 k 02 08
         00 tf 名 a7 尺寸 a8 w1     → r = k+6（w1 之后）
         r a0 k ht 5
         e a0 k ht 6
-        t a0 isbyte 01 e a9 97 a9 48 02
+        t a0 isbyte 01 e a9 c5 a a9 48 02
         lr t 08
             t a0 bytes 01 e a9 1 02
             t a0 t a1 49
@@ -1672,17 +1594,17 @@ tt stmtend 01 k 02 08
     00 其余：名字打头（ls / Cn / Cb / 08 / 09 也走这里，落到 r = k+1）
     lr 01 r 02 a1 0 08
         e a0 01 k 02 ht 1
-        t a0 isbyte 01 e a9 97 a9 48 02
+        t a0 isbyte 01 e a9 c5 a a9 48 02
         lr t 08
             e a0 01 e 02 ht 1
             r a0 xend 01 e 02
         09
         lr 01 r 02 a1 0 08
             00 名 [ 下标 ] = 表达式  或  名 [ 下标 ]
-            t a0 isbyte 01 e a9 97 a9 55 02
+            t a0 isbyte 01 e a9 c5 a a9 55 02
             lr t 08
                 e a0 mb 01 e 02
-                t a0 isbyte 01 e a9 97 a9 48 02
+                t a0 isbyte 01 e a9 c5 a a9 48 02
                 lr t 08
                     e a0 01 e 02 ht 1
                     r a0 xend 01 e 02
@@ -1765,13 +1687,6 @@ tt main 01 argv 02 08
     tz sk2 a0 0
     tz sk3 a0 0
     tz oput a0 0
-
-    00 ── 命令行：卦方写法，用顿号 04 = 、 分隔 ──
-    00    gfx 源.gf 、 输出.g
-    00    第一个非顿号参数是源文件，顿号后那个是输出文件
-    incdone a0 argv
-    srcfile a0 0
-    outpath a0 0
     tz svi a0 0
     tz svp a0 0
     tz svc a0 0
@@ -1779,53 +1694,74 @@ tt main 01 argv 02 08
     tz svn a0 0
     tz svok a0 0
     tz svseen a0 0
+    tz idtmp a0 0
+    tz tvm a0 0
+    tz tsp a0 0
+    tz tsn a0 0
+    tz tse a0 0
+    tz tst a0 0
+
+    00 ── 命令行：卦方写法，用顿号 04 = 、 分隔 ──
+    00    gfx 源.gf 、 输出.g
+    00    第一个非顿号参数是源文件，顿号后那个是输出文件
+    tz argp a0 0
+    tz svempty a0 0
+    tz svdot a0 0
+    tz svnext a0 0
+    tz svneed a0 0
+    tz svtake a0 0
+    tz svkeep a0 0
+    tz svout a0 0
+    tz svkeep2 a0 0
+    tz svinc a0 0
+    tz mq a0 0
+    tz mt a0 0
+    tz gtv a0 0
+    tz gtl a0 0
+    tz pba a0 0
+    tz rp a0 0
+    tz rv a0 0
+    tz rn a0 0
+    argp a0 argv
+    srcfile a0 0
+    outpath a0 0
     svi a0 1
     svseen a0 0
     ll svi a3 32 08
-        svp a0 ff incdone a9 svi
+        svp a0 ff argp a9 svi
         lz svp 0 08
             svi a0 32
             ls
         09
         svc a0 fh 01 svp 02
         svc a0 svc hs 255
-        tz svempty a0 0
         svempty a0 svc a1 0
         svok a0 1 hz svempty
         00 是顿号？（UTF-8 首字节 0xE3 = 227）
-        tz svdot a0 0
         svdot a0 svc a1 227
         00 看过顿号后，下一个有效参数是输出文件
-        tz svnext a0 0
         svnext a0 svdot hh svok
         00 srcfile：还没设过且不是顿号
-        tz svneed a0 0
         svneed a0 srcfile a1 0
-        tz svtake a0 0
         svtake a0 svneed hh svok
         svtake a0 svtake hh 01 1 hz svdot 02
-        tz svkeep a0 0
         svkeep a0 1 hz svtake
         srcfile a0 srcfile hh svkeep
         srcfile a0 srcfile ht svp hh svtake
         00 outpath：见过顿号后取下一个
-        tz svout a0 0
         svout a0 svseen hh svok
         svout a0 svout hh 01 1 hz svdot 02
-        tz svkeep2 a0 0
         svkeep2 a0 1 hz svout
         outpath a0 outpath hh svkeep2
         outpath a0 outpath ht svp hh svout
         00 记录是否已经过了顿号
         svn a0 svseen ht svdot
         svseen a0 svn
-        tz svinc a0 0
         svinc a0 svi ht 1
         svi a0 svinc
     09
     tmpv a0 rdfile 01 srcfile 02
     len a0 fsize 01 srcfile 02
-    00 ══ 临时打点：srcfile 指针 / 文件名首字符 / rdfile 返回 / fsize 返回 ══
     buf a0 rdbuf 01 02
     00 预留 64 字节道标头，之后回填
     olen a0 64
@@ -1834,12 +1770,6 @@ tt main 01 argv 02 08
     p0 a0 0
 
     00 ── 切词 ──
-    tz idtmp a0 0
-    tz tvm a0 0
-    tz tsp a0 0
-    tz tsn a0 0
-    tz tse a0 0
-    tz tst a0 0
     idxv a0 0
     num a0 0
     ll 01 idxv 02 a3 01 len 02 08
@@ -1969,6 +1899,9 @@ tt main 01 argv 02 08
         num a0 01 num 02 ht 1
     09
     cnt a0 num
+    putc 01 c5 C 02
+    puti 01 cnt 02
+    putc 01 c1 02
 
     00 ── 命名铁律：命令与名字不许含中文 / 非 ASCII ──
     00   放行 03…03 字符串（首两字节 0,3）—— 那是输出内容，可以有中文
@@ -1990,6 +1923,11 @@ tt main 01 argv 02 08
         lr 01 istr 02 a1 0 08
             nv2 a0 haszh 01 idxv 02
             lr nv2 08
+                putc 01 c5 H 02
+                puti 01 idxv 02
+                putc 01 c1 02
+                outtok 01 idxv 02
+                putc 01 c1 02
                 puts 01 03命名铁律：第 03 02
                 nv2 a0 lineof 01 idxv 02
                 puti 01 nv2 02
@@ -2005,9 +1943,7 @@ tt main 01 argv 02 08
             09
         09
         00 记住这一轮是不是字符串定界符，下一轮继续放行
-        tz mq a0 0
         mq a0 chrv a1 34
-        tz mt a0 0
         mt a0 chrv a1 51
         mq a0 mq hr mt
         istr a0 istr hr mq
@@ -2022,6 +1958,9 @@ tt main 01 argv 02 08
     idxv a0 0
     ll 01 idxv 02 a3 01 cnt 02 08
         ktok a0 idxv
+        putc 01 c5 I 02
+        puti 01 ktok 02
+        putc 01 c1 02
         incdone a0 0
         cmp a0 0
         bname a0 0
@@ -2033,6 +1972,9 @@ tt main 01 argv 02 08
             Cn
         09
         send a0 stmtend 01 ktok 02
+        putc 01 c5 S 02
+        puti 01 send 02
+        putc 01 c1 02
 
         00 ── 括号深度跟踪 + lr 的 else 标签闭合 ──
         00 记号 09 = 字节 48,57；记号 08 = 字节 48,56
@@ -2193,11 +2135,10 @@ tt main 01 argv 02 08
                     putb 01 10 02
                 09
             09
+            idxv a0 01 idxv 02 ht 1
         09
 
         00 tt 名字 → 补上函数尾声 + .globl + 序言
-        tz gtv a0 0
-        tz gtl a0 0
         gtv a0 gettok 01 ktok 02
         gtl a0 getlen 01 ktok 02
         cond a0 tokis 01 ktok a9 03tt03 02
@@ -2279,7 +2220,7 @@ tt main 01 argv 02 08
                 cond2 a0 getlen 01 nv3 02
                 cond2 a0 01 cond2 02 a1 2
                 lr cond2 08
-                    cond2 a0 01 chrv 02 a1 97
+                    cond2 a0 01 chrv 02 a1 c5 a
                     lr cond2 08
                         cond2 a0 bytes 01 nv3 a9 1 02
                         lr 01 cond2 02 a6 47 08
@@ -2315,7 +2256,7 @@ tt main 01 argv 02 08
                 cond2 a0 getlen 01 nv3 02
                 cond2 a0 01 cond2 02 a1 2
                 lr cond2 08
-                    cond2 a0 01 chrv 02 a1 97
+                    cond2 a0 01 chrv 02 a1 c5 a
                     lr cond2 08
                         cond2 a0 bytes 01 nv3 a9 1 02
                         lr 01 cond2 02 a6 47 08
@@ -2340,6 +2281,9 @@ tt main 01 argv 02 08
                 nv3 a0 01 nv3 02 ht 1
             09
             00 跳过整个声明头：tt 名字 01 参数… 02 08（n3 停在 02 上，再跳一个 08）
+            putc 01 c5 T 02
+            puti 01 nv3 02
+            putc 01 c1 02
             idxv a0 nv3
             idxv a0 idxv ht 2
             Cn
@@ -2404,7 +2348,7 @@ tt main 01 argv 02 08
 
         00 target = fr -> mov rax,rsp / mov [rbp-slot],rax
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         lr cond 08
             nv3 a0 01 ktok 02 ht 2
             cond a0 tokis 01 nv3 a9 03fr03 02
@@ -2430,7 +2374,7 @@ tt main 01 argv 02 08
 
         00 ── 赋值：名 = 字符串（"…" 或 03…03）→ regstr + mov rax, offset lab strN + 存回 ──
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         qv1 a0 01 incdone 02 a1 0
         cond a0 01 cond 02 hs 01 qv1 02
         lr cond 08
@@ -2500,12 +2444,12 @@ tt main 01 argv 02 08
 
         00 ── 赋值：名 = zf 名（取地址：局部 lea / 参数 lea+ / 全局 offset，不解引用）──
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         qv1 a0 01 incdone 02 a1 0
         qv1 a0 01 incdone 02 a1 0
         cond a0 01 cond 02 hs 01 qv1 02
         nv3 a0 01 ktok 02 ht 2
-        qv1 a0 isbyte 01 nv3 a9 122 a9 102 02
+        qv1 a0 isbyte 01 nv3 a9 c5 z a9 c5 f 02
         cond a0 01 cond 02 hs 01 qv1 02
         nv3 a0 01 ktok 02 ht 3
         chrv a0 head 01 nv3 02
@@ -2598,11 +2542,11 @@ tt main 01 argv 02 08
 
         00 ── 赋值：名 = fh 名（解引用读内存：载荷 + mov rax,[rax]，再存回）──
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         qv1 a0 01 incdone 02 a1 0
         cond a0 01 cond 02 hs 01 qv1 02
         nv3 a0 01 ktok 02 ht 2
-        qv1 a0 isbyte 01 nv3 a9 102 a9 104 02
+        qv1 a0 isbyte 01 nv3 a9 c5 f a9 c5 h 02
         cond a0 01 cond 02 hs 01 qv1 02
         nv3 a0 01 ktok 02 ht 3
         chrv a0 head 01 nv3 02
@@ -2688,11 +2632,11 @@ tt main 01 argv 02 08
 
         00 ── 赋值右值是 zt 调用：名 = zt 函数 01 参数 02 → 只吃 名 和 =，主循环落到 zt/addv 上，由调用段存回 ──
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         qv1 a0 01 incdone 02 a1 0
         cond a0 01 cond 02 hs 01 qv1 02
         nv3 a0 01 ktok 02 ht 2
-        qv1 a0 isbyte 01 nv3 a9 122 a9 116 02
+        qv1 a0 isbyte 01 nv3 a9 c5 z a9 c5 t 02
         cond a0 01 cond 02 hs 01 qv1 02
         lr cond 08
             idxv a0 01 idxv 02 ht 2
@@ -2702,7 +2646,7 @@ tt main 01 argv 02 08
         00 ── 赋值：目标 = 变量（局部/参数/全局 四种互赋）──
         00 判据：k+1是=，k+2是标识符，k+3 不是运算符/括号/编码
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         qv1 a0 01 incdone 02 a1 0
         cond a0 01 cond 02 hs 01 qv1 02
         lr cond 08
@@ -2714,7 +2658,7 @@ tt main 01 argv 02 08
             skip2 a0 0
             cond a0 01 fp 02 a1 2
             lr cond 08
-                qv1 a0 01 chrv 02 a1 104
+                qv1 a0 01 chrv 02 a1 c5 h
                 qv2 a0 01 chrv 02 a1 100
                 qv1 a0 01 qv1 02 hr 01 qv2 02
                 qv2 a0 01 chrv 02 a1 48
@@ -2722,7 +2666,7 @@ tt main 01 argv 02 08
                 skip2 a0 01 qv1 02
             09
             00 any a0-a9 encoded token (first byte 97) is an operator, not a name
-            qv1 a0 01 chrv 02 a1 97
+            qv1 a0 01 chrv 02 a1 c5 a
             skip2 a0 01 skip2 02 hr 01 qv1 02
             00 整句正好 3 个 token（名 = 名）时，k+3 已是下一条语句，不能拿它判算子
             cond a0 01 send 02 hz 01 ktok 02
@@ -2784,7 +2728,7 @@ tt main 01 argv 02 08
         00 裸二元表达式：局部 = A op B（5 token k..k+4），A/B 为数字或变量，op 为 h* / dh / dl
         00 必须放在"名字=单个数字"之前，否则只剩 A 被存回
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         lr cond 08
             nv2 a0 lookup 01 ktok 02
             cond a0 01 nv2 02 a6 8
@@ -2797,20 +2741,20 @@ tt main 01 argv 02 08
                 chrv a0 01 chrv 02 hs 255
                 qv2 a0 bytes 01 nv3 a9 1 02
                 cond2 a0 0
-                tmpv a0 01 chrv 02 a1 104
+                tmpv a0 01 chrv 02 a1 c5 h
                 lr tmpv 08
-                    cond a0 01 qv2 02 a1 116
-                    qv1 a0 01 qv2 02 a1 122
+                    cond a0 01 qv2 02 a1 c5 t
+                    qv1 a0 01 qv2 02 a1 c5 z
                     cond a0 01 cond 02 hr 01 qv1 02
-                    qv1 a0 01 qv2 02 a1 104
+                    qv1 a0 01 qv2 02 a1 c5 h
                     cond a0 01 cond 02 hr 01 qv1 02
-                    qv1 a0 01 qv2 02 a1 108
+                    qv1 a0 01 qv2 02 a1 c5 l
                     cond a0 01 cond 02 hr 01 qv1 02
                     qv1 a0 01 qv2 02 a1 102
                     cond a0 01 cond 02 hr 01 qv1 02
-                    qv1 a0 01 qv2 02 a1 115
+                    qv1 a0 01 qv2 02 a1 c5 s
                     cond a0 01 cond 02 hr 01 qv1 02
-                    qv1 a0 01 qv2 02 a1 114
+                    qv1 a0 01 qv2 02 a1 c5 r
                     cond a0 01 cond 02 hr 01 qv1 02
                     qv1 a0 01 qv2 02 a1 100
                     cond a0 01 cond 02 hr 01 qv1 02
@@ -2818,8 +2762,8 @@ tt main 01 argv 02 08
                 09
                 tmpv a0 01 chrv 02 a1 100
                 lr tmpv 08
-                    cond a0 01 qv2 02 a1 104
-                    qv1 a0 01 qv2 02 a1 108
+                    cond a0 01 qv2 02 a1 c5 h
+                    qv1 a0 01 qv2 02 a1 c5 l
                     cond a0 01 cond 02 hr 01 qv1 02
                     cond2 a0 cond
                 09
@@ -2906,7 +2850,7 @@ tt main 01 argv 02 08
         00 ── 名字 = 01 A 02（括号里只有一个原子）──
         00 C版就是 expr()：取 A 的值 → 存回槽位
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         lr cond 08
             nv3 a0 01 ktok 02 ht 2
             tmpv a0 isbyte 01 nv3 a9 48 a9 49 02
@@ -2950,7 +2894,7 @@ tt main 01 argv 02 08
         00 赋值：名字 = 单个数字（三个记号 r = 1）
         00 守卫：左值须是局部槽[8,512]，右值须长度1且首字节数字
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         lr cond 08
             nv2 a0 lookup 01 ktok 02
             nv3 a0 01 ktok 02 ht 2
@@ -2996,7 +2940,7 @@ tt main 01 argv 02 08
             09
             00 全局标量赋值：全名 = 数字（3 token，左值不是局部）
             nv3 a0 01 ktok 02 ht 1
-            cond a0 isbyte 01 nv3 a9 97 a9 48 02
+            cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
             lr cond 08
                 qv1 a0 lookup 01 ktok 02
                 cond a0 01 qv1 02 a1 0
@@ -3057,7 +3001,7 @@ tt main 01 argv 02 08
                     nv3 a0 01 ktok 02 ht 5
                     chrv a0 head 01 nv3 02
                     chrv a0 01 chrv 02 hs 255
-                    cond a0 01 chrv 02 a1 104
+                    cond a0 01 chrv 02 a1 c5 h
                     lr cond 08
                         putb 01 9 02
                         wstr 01 03mov rax a9 offset g_03 02
@@ -3083,13 +3027,13 @@ tt main 01 argv 02 08
                         putb 01 10 02
                         nv3 a0 01 ktok 02 ht 5
                         qv2 a0 bytes 01 nv3 a9 1 02
-                        cond a0 01 qv2 02 a1 116
+                        cond a0 01 qv2 02 a1 c5 t
                         lr cond 08
                             putb 01 9 02
                             wstr 01 03add rax a9 rcx03 02
                             putb 01 10 02
                         09
-                        cond a0 01 qv2 02 a1 122
+                        cond a0 01 qv2 02 a1 c5 z
                         lr cond 08
                             putb 01 9 02
                             wstr 01 03sub rax a9 rcx03 02
@@ -3156,7 +3100,7 @@ tt main 01 argv 02 08
         00 ── 名字 = 01 A op B 02（两个操作数同在一个括号里）──
         00   与下面那个 01 A 02 op B 形态互补，靠 k+4 是否运算符区分
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         lr cond 08
             nv3 a0 01 ktok 02 ht 2
             tmpv a0 isbyte 01 nv3 a9 48 a9 49 02
@@ -3205,7 +3149,7 @@ tt main 01 argv 02 08
 
         00 ── 全局：名 = 01 A op B 02 → pl(A)/push/pl(B)/twoop/push/offset g_名/pop rcx/mov [rax],rcx ──
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         lr cond 08
             nv3 a0 01 ktok 02 ht 2
             tmpv a0 isbyte 01 nv3 a9 48 a9 49 02
@@ -3256,7 +3200,7 @@ tt main 01 argv 02 08
         00 形态：t = 01 b 02 == 32 （k..k+6）
         00 k+2 首字节是 0 且第二字节是 1 → 是 01 括号记号
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         lr cond 08
             nv3 a0 01 ktok 02 ht 2
             chrv a0 head 01 nv3 02
@@ -3429,7 +3373,7 @@ tt main 01 argv 02 08
                         chrv a0 head 01 nv3 02
                         chrv a0 01 chrv 02 hs 255
                         00 a1~a6: two-byte op, decode by second byte
-                        tmpv a0 01 chrv 02 a1 97
+                        tmpv a0 01 chrv 02 a1 c5 a
                         lr tmpv 08
                             nv3 a0 01 ktok 02 ht 5
                             vv2 a0 bytes 01 nv3 a9 1 02
@@ -3561,7 +3505,7 @@ tt main 01 argv 02 08
                             putb 01 10 02
                         09
                         00 算术运算：op token 首字节 h(104) → ht加/hz减/hh乘 等
-                        tmpv a0 01 chrv 02 a1 104
+                        tmpv a0 01 chrv 02 a1 c5 h
                         lr tmpv 08
                             nv3 a0 01 ktok 02 ht 5
                             qv2 a0 bytes 01 nv3 a9 1 02
@@ -3572,35 +3516,35 @@ tt main 01 argv 02 08
                             wstr 01 03pop rax03 02
                             putb 01 10 02
                             00 ht → add
-                            cond a0 01 qv2 02 a1 116
+                            cond a0 01 qv2 02 a1 c5 t
                             lr cond 08
                                 putb 01 9 02
                                 wstr 01 03add rax a9 rcx03 02
                                 putb 01 10 02
                             09
                             00 hz → sub
-                            cond a0 01 qv2 02 a1 122
+                            cond a0 01 qv2 02 a1 c5 z
                             lr cond 08
                                 putb 01 9 02
                                 wstr 01 03sub rax a9 rcx03 02
                                 putb 01 10 02
                             09
                             00 hh → imul
-                            cond a0 01 qv2 02 a1 104
+                            cond a0 01 qv2 02 a1 c5 h
                             lr cond 08
                                 putb 01 9 02
                                 wstr 01 03imul rax a9 rcx03 02
                                 putb 01 10 02
                             09
                             00 hs → and
-                            cond a0 01 qv2 02 a1 115
+                            cond a0 01 qv2 02 a1 c5 s
                             lr cond 08
                                 putb 01 9 02
                                 wstr 01 03and rax a9 rcx03 02
                                 putb 01 10 02
                             09
                             00 hr → or
-                            cond a0 01 qv2 02 a1 114
+                            cond a0 01 qv2 02 a1 c5 r
                             lr cond 08
                                 putb 01 9 02
                                 wstr 01 03or rax a9 rcx03 02
@@ -3614,7 +3558,7 @@ tt main 01 argv 02 08
                                 putb 01 10 02
                             09
                             00 hl → div (rdx清零)
-                            cond a0 01 qv2 02 a1 108
+                            cond a0 01 qv2 02 a1 c5 l
                             lr cond 08
                                 putb 01 9 02
                                 wstr 01 03xor rdx a9 rdx03 02
@@ -3649,14 +3593,14 @@ tt main 01 argv 02 08
                             wstr 01 03pop rax03 02
                             putb 01 10 02
                             00 dh → shl
-                            cond a0 01 qv2 02 a1 104
+                            cond a0 01 qv2 02 a1 c5 h
                             lr cond 08
                                 putb 01 9 02
                                 wstr 01 03shl rax a9 cl03 02
                                 putb 01 10 02
                             09
                             00 dl → shr
-                            cond a0 01 qv2 02 a1 108
+                            cond a0 01 qv2 02 a1 c5 l
                             lr cond 08
                                 putb 01 9 02
                                 wstr 01 03shr rax a9 cl03 02
@@ -3694,7 +3638,7 @@ tt main 01 argv 02 08
         00 判据：k+1 是 =，k 是局部[8,512]，k+2 查全命中(全局)，k+3 是 ht
         00 注意：通用裸二元块已覆盖本形态，靠 自增已 闸门避免重复触发
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         qv2 a0 01 incdone 02 a1 0
         cond a0 01 cond 02 hs 01 qv2 02
         lr cond 08
@@ -3796,13 +3740,13 @@ tt main 01 argv 02 08
         00       → imul 8 → push → 基址 → rcx → pop/add → push → 右值 → rcx/pop/mov [rax]
         00 判据：k+1是'['(91)，k+3是']'(93)，k+4是=，k查全命中且全大>8
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 55 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 55 02
         lr cond 08
             nv3 a0 01 ktok 02 ht 3
-            cond a0 isbyte 01 nv3 a9 97 a9 56 02
+            cond a0 isbyte 01 nv3 a9 c5 a a9 56 02
             lr cond 08
                 nv3 a0 01 ktok 02 ht 4
-                cond a0 isbyte 01 nv3 a9 97 a9 48 02
+                cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
                 lr cond 08
                     qv2 a0 findall 01 ktok 02
                     lr qv2 08
@@ -3952,7 +3896,7 @@ tt main 01 argv 02 08
                                             09
                                         09
                                         lr cond 08 ls 09
-                                        cond a0 isbyte 01 nv3 a9 97 a9 57 02
+                                        cond a0 isbyte 01 nv3 a9 c5 a a9 57 02
                                         lr cond 08
                                             apos a0 01 apos 02 ht 1
                                         09
@@ -4007,7 +3951,7 @@ tt main 01 argv 02 08
         00       → imul 8 → push → 基址 → rcx → pop/add → mov [rax] → 存回目标
         00 判据：k+1是=，k局部，k+2查全命中，k+3首字节'['(91)，k+4下标，k+5']'
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         lr cond 08
             nv2 a0 lookup 01 ktok 02
             00 any local/param slot (nonzero) accepted
@@ -4017,21 +3961,20 @@ tt main 01 argv 02 08
             tmpv a0 01 start 02 a1 6
             lr tmpv 08
                 nv3 a0 01 ktok 02 ht 5
-                tmpv a0 isbyte 01 nv3 a9 97 a9 56 02
+                tmpv a0 isbyte 01 nv3 a9 c5 a a9 56 02
             09
             lr 01 start 02 a1 10 08
                 nv3 a0 01 ktok 02 ht 9
-                tmpv a0 isbyte 01 nv3 a9 97 a9 56 02
+                tmpv a0 isbyte 01 nv3 a9 c5 a a9 56 02
             09
             cond a0 01 cond 02 hs 01 tmpv 02
             lr cond 08
                 nv3 a0 01 ktok 02 ht 3
-                cond a0 isbyte 01 nv3 a9 97 a9 55 02
+                cond a0 isbyte 01 nv3 a9 c5 a a9 55 02
                 lr cond 08
                     nv3 a0 01 ktok 02 ht 2
                     qv2 a0 findall 01 nv3 02
                     00 不是全局数组 → 看是不是「参数作数组基址」
-                    tz pba a0 0
                     pba a0 0 hz qv2
                     lr pba 08
                         qv1 a0 lookup 01 nv3 02
@@ -4557,7 +4500,7 @@ tt main 01 argv 02 08
                 idxv a0 ktok ht 3
                 00 可选初值：ts 名 a0 数字
                 nv3 a0 01 ktok 02 ht 2
-                cond a0 isbyte 01 nv3 a9 97 a9 48 02
+                cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
                 lr cond 08
                     nv3 a0 01 ktok 02 ht 3
                     qv1 a0 str2num 01 nv3 02
@@ -4586,7 +4529,7 @@ tt main 01 argv 02 08
                 regglob 01 nv2 a9 qv1 02
                 idxv a0 01 ktok 02 ht 1
                 nv3 a0 01 ktok 02 ht 2
-                cond a0 isbyte 01 nv3 a9 97 a9 48 02
+                cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
                 lr cond 08
                     nv3 a0 01 ktok 02 ht 3
                     qv1 a0 str2num 01 nv3 02
@@ -4599,6 +4542,11 @@ tt main 01 argv 02 08
 
         00 ── zh 标签名 → 名字: ──
         tmpv a0 tokis 01 ktok a9 03zh03 02
+        putc 01 c5 K 02
+        puti 01 ktok 02
+        putc 01 c5 Z 02
+        puti 01 tmpv 02
+        putc 01 c1 02
         lr tmpv 08
             nv3 a0 01 ktok 02 ht 1
             mgl 01 nv3 02
@@ -4688,7 +4636,7 @@ tt main 01 argv 02 08
         00 ── st dt 值：写屏幕一个整数 ──
         tmpv a0 tokis 01 ktok a9 03st03 02
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 100 a9 116 02
+        cond a0 isbyte 01 nv3 a9 c5 d a9 c5 t 02
         tmpv a0 01 tmpv 02 hs 01 cond 02
         lr tmpv 08
             nv3 a0 01 ktok 02 ht 2
@@ -4709,7 +4657,7 @@ tt main 01 argv 02 08
         00 C版：push offset lab strN / call _rt_puts / add rsp, 8
         tmpv a0 tokis 01 ktok a9 03st03 02
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 100 a9 100 02
+        cond a0 isbyte 01 nv3 a9 c5 d a9 c5 d 02
         tmpv a0 01 tmpv 02 hs 01 cond 02
         lr tmpv 08
             nv3 a0 01 ktok 02 ht 2
@@ -4769,7 +4717,7 @@ tt main 01 argv 02 08
         00 C版：expr(addr)→mov rax,[rax](解引用)→mov [rbp-slot],rax
         00 判据：k 局部[8,512]，k+1 是 =，k+2 是 fh，k+3 必须是 01（无括号形态交给前面的 名 = fh 名 段）
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         lr cond 08
             nv2 a0 lookup 01 ktok 02
             cond a0 01 nv2 02 a6 8
@@ -4867,7 +4815,7 @@ tt main 01 argv 02 08
         00   把 k 前移到函数名，直接交给下面的调用段生成
         00   （stmend 对移位后的 k 给出的末尾与移位前一致，所以推进不受影响）
         nv3 a0 01 ktok 02 ht 1
-        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
         lr cond 08
             nv3 a0 01 ktok 02 ht 2
             qv1 a0 head 01 nv3 02
@@ -5001,7 +4949,7 @@ tt main 01 argv 02 08
                                 09
                             09
                             00 zt 调用作为实参：zt 名 01 参数 02 → 记下函数名，参数由后续分支照常 push，02 收口
-                            qv2 a0 isbyte 01 qv1 a9 122 a9 116 02
+                            qv2 a0 isbyte 01 qv1 a9 c5 z a9 c5 t 02
                             tmpv a0 01 argdone 02 a1 0
                             qv2 a0 01 qv2 02 hs 01 tmpv 02
                             lr qv2 08
@@ -5123,7 +5071,7 @@ tt main 01 argv 02 08
                                 argdone a0 1
                             09
                             00 zf 参数：取地址，不解引用（局部 lea / 全局 offset g_）
-                            qv2 a0 isbyte 01 qv1 a9 122 a9 102 02
+                            qv2 a0 isbyte 01 qv1 a9 c5 z a9 c5 f 02
                             tmpv a0 01 argdone 02 a1 0
                             qv2 a0 01 qv2 02 hs 01 tmpv 02
                             lr qv2 08
@@ -5168,7 +5116,7 @@ tt main 01 argv 02 08
                                 Cn
                             09
                             00 fd 参数：逻辑非 → pl + test/sete/movzx + push（gfx fd 口径）
-                            qv2 a0 isbyte 01 qv1 a9 102 a9 100 02
+                            qv2 a0 isbyte 01 qv1 a9 c5 f a9 c5 d 02
                             tmpv a0 01 argdone 02 a1 0
                             qv2 a0 01 qv2 02 hs 01 tmpv 02
                             lr qv2 08
@@ -5199,7 +5147,7 @@ tt main 01 argv 02 08
                             qv2 a0 getlen 01 qv1 02
                             cond a0 01 qv2 02 a1 2
                             lr cond 08
-                                cond a0 01 chrv 02 a1 97
+                                cond a0 01 chrv 02 a1 c5 a
                                 lr cond 08
                                     qv2 a0 bytes 01 qv1 a9 1 02
                                     cond a0 01 qv2 02 a6 47
@@ -5320,7 +5268,7 @@ tt main 01 argv 02 08
                         00   或 k-1 是 zt 且 k-2 是 = 且 k-3 是局部槽（tz 名 = zt 调用）
                         nv2 a0 0
                         nv3 a0 01 ktok 02 hz 1
-                        cond a0 isbyte 01 nv3 a9 97 a9 48 02
+                        cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
                         lr cond 08
                             nv2 a0 01 ktok 02 hz 2
                         09
@@ -5328,7 +5276,7 @@ tt main 01 argv 02 08
                         cond a0 tokis 01 nv3 a9 03zt03 02
                         lr cond 08
                             nv3 a0 01 ktok 02 hz 2
-                            cond a0 isbyte 01 nv3 a9 97 a9 48 02
+                            cond a0 isbyte 01 nv3 a9 c5 a a9 48 02
                             lr cond 08
                                 nv2 a0 01 ktok 02 hz 3
                             09
@@ -5447,9 +5395,6 @@ tt main 01 argv 02 08
             nv2 a0 strpos a7 idxv a8
             nv3 a0 slen a7 idxv a8
             qv1 a0 0
-            tz rp a0 0
-            tz rv a0 0
-            tz rn a0 0
             ll 01 qv1 02 a3 01 nv3 02 08
                 rp a0 nv2 ht qv1
                 rv a0 fh 01 rp 02

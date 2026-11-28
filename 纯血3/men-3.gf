@@ -11,8 +11,8 @@ ts jbuf a0 0
 00  .j 文件缓冲
 ts jlen a0 0
 00  .j 长度
-ts tlen a0 0
-ts rlen a0 0
+ts yu1len a0 0
+ts helen a0 0
 ts nsym a0 0
 ts nrel a0 0
 ts mout a0 0
@@ -23,7 +23,7 @@ ts gen a0 0
 ts tbase a0 0
 ts rbase a0 0
 ts bbase a0 0
-ts blen a0 0
+ts yu0len a0 0
 ts entry a0 0
 00 ELF 输出缓冲
 ts elen a0 0
@@ -235,24 +235,24 @@ tt check 01 02 08
 00   ARM：文本基 = 0x400000 + 120 + 24
 tt alloc 01 02 08
     tz aq a0 0
-    aq a0 arch a6 120
+    aq a0 arch a6 c5 x
     lr aq 08
         tbase a0 0x4000c7
-        rbase a0 01 tbase 02 ht tlen
+        rbase a0 01 tbase 02 ht yu1len
         rbase a0 01 rbase 02 ht 3
         rbase a0 rbase hl 4 hh 4
-        bbase a0 01 rbase 02 ht rlen
+        bbase a0 01 rbase 02 ht helen
         bbase a0 01 bbase 02 ht 4095
         bbase a0 bbase hl 4096 hh 4096
     09
-    aq a0 arch a6 120
+    aq a0 arch a6 c5 x
     aq a0 1 hz aq
     lr aq 08
         tbase a0 0x400094
-        rbase a0 01 tbase 02 ht tlen
+        rbase a0 01 tbase 02 ht yu1len
         rbase a0 01 rbase 02 ht 3
         rbase a0 rbase hl 4 hh 4
-        bbase a0 01 rbase 02 ht rlen
+        bbase a0 01 rbase 02 ht helen
         bbase a0 01 bbase 02 ht 4095
         bbase a0 bbase hl 4096 hh 4096
     09
@@ -264,15 +264,15 @@ tt copysec 01 02 08
     tz ci a0 0
     tz co a0 0
     ci a0 0
-    ll ci a3 tlen 08
+    ll ci a3 yu1len 08
         co a0 64 ht ci
         co a0 rdb1 01 co 02
         text a7 ci a8 a0 co
         ci a0 ci ht 1
     09
     ci a0 0
-    ll ci a3 rlen 08
-        co a0 64 ht tlen
+    ll ci a3 helen 08
+        co a0 64 ht yu1len
         co a0 co ht ci
         co a0 rdb1 01 co 02
         rodata a7 ci a8 a0 co
@@ -366,7 +366,7 @@ tt phx86 01 02 08
     tz pv a0 0
     tz tq a0 0
     tz pof2 a0 0
-    pg a0 01 176 02 ht 23 ht tlen ht rlen
+    pg a0 01 176 02 ht 23 ht yu1len ht helen
     pof2 a0 bbase hz 0x400000
     e32 01 1 02
     e32 01 5 02
@@ -384,9 +384,9 @@ tt phx86 01 02 08
     e64 01 bbase 02
     e64 01 0 02
     pv a0 4096
-    tq a0 blen a4 0
+    tq a0 yu0len a4 0
     lr tq 08
-        pv a0 blen
+        pv a0 yu0len
     09
     e64 01 pv 02
     e64 01 4096 02
@@ -497,15 +497,15 @@ tt pharm 01 02 08
     tz pq a0 0
     tz pv a0 0
     tz tq a0 0
-    pq a0 01 120 02 ht 28 ht tlen ht rlen
+    pq a0 01 120 02 ht 28 ht yu1len ht helen
     e32 01 1 02
     e32 01 7 02
     e64 01 0 02
     e64 01 0x400000 02
     e64 01 0x400000 02
     e64 01 pq 02
-    pv a0 blen
-    pv a0 01 120 02 ht 28 ht tlen ht rlen ht pv
+    pv a0 yu0len
+    pv a0 01 120 02 ht 28 ht yu1len ht helen ht pv
     e64 01 pv 02
     e64 01 4096 02
     zz 0
@@ -548,7 +548,7 @@ tt puttext 01 02 08
     tz pt a0 0
     tz pv2 a0 0
     pt a0 0
-    ll pt a3 tlen 08
+    ll pt a3 yu1len 08
         pv2 a0 text a7 pt a8
         emit 01 pv2 02
         pt a0 pt ht 1
@@ -562,18 +562,13 @@ tt putrodata 01 02 08
     tz pv2 a0 0
     tz tq a0 0
     pr a0 01 rbase 02 hz 0x400000
-    putc 01 80 02
-    puti 01 pr 02
-    putc 01 44 02
-    puti 01 elen 02
-    putc 01 10 02
     tq a0 pr a4 elen
     ll tq 08
         emit 01 0 02
         tq a0 pr a4 elen
     09
     pr a0 0
-    ll pr a3 rlen 08
+    ll pr a3 helen 08
         pv2 a0 rodata a7 pr a8
         emit 01 pv2 02
         pr a0 pr ht 1
@@ -611,9 +606,9 @@ tt load 01 pth 02 08
     lr t3 08
         zz 0
     09
-    tlen a0 r64 01 16 02
-    rlen a0 r64 01 24 02
-    blen a0 r64 01 32 02
+    yu1len a0 r64 01 16 02
+    helen a0 r64 01 24 02
+    yu0len a0 r64 01 32 02
     nsym a0 r32 01 40 02
     nrel a0 r32 01 44 02
     arch a0 r32 01 48 02
@@ -628,15 +623,35 @@ tt checkall 01 02 08
     tz e a0 0
     tz na a0 0
     tz nb a0 0
+    tz ck a0 0
+    tz cb a0 0
+    tz cg a0 0
+    00 道标校验：第 0 字节必须是 G，第 7 字节必须是 1
+    00 纯血3 只认自己的道标
+    ck a0 jbuf
+    ck a0 fh 01 ck 02
+    ck a0 ck hs 255
+    cb a0 ck a2 c5 G
+    lr cb 08
+        zz 0
+    09
+    cg a0 jbuf ht 7
+    cg a0 fh 01 cg 02
+    cg a0 cg hs 255
+    cb a0 cg a2 c5 1
+    lr cb 08
+        zz 0
+    09
+    00 长度校验
     na a0 nsym hh 24
     nb a0 nrel hh 40
-    n a0 01 64 02 ht tlen ht rlen ht na ht nb ht 8
+    n a0 01 64 02 ht yu1len ht helen ht na ht nb ht 8
     t3 a0 jlen a2 n
     lr t3 08
         zz 0
     09
     jo a0 jlen hz 8
-    00 调试：读前 2 字节（拆开嵌套）
+    00 指纹校验
     fnvj 01 jo 02
     e a0 r64 01 jo 02
     t3 a0 fv a2 e
@@ -651,7 +666,7 @@ tt checkall 01 02 08
 tt symat 01 i 02 08
     tz ofs a0 0
     ofs a0 01 i 02 hh 24
-    zz 01 64 02 ht tlen ht rlen ht ofs
+    zz 01 64 02 ht yu1len ht helen ht ofs
 09
 
 00 ============ 重定位表项地址 ============
@@ -661,7 +676,7 @@ tt relat 01 i 02 08
     vi1 a0 01 nsym 02 hh 24
     vi2 a0 01 i 02 hh 40
 
-    zz 01 64 02 ht tlen ht rlen ht vi1 ht vi2
+    zz 01 64 02 ht yu1len ht helen ht vi1 ht vi2
 09
 
 00 ============ 回填一类重定位 ============
@@ -678,24 +693,25 @@ tt efind 01 sn 02 08
     tz qu a0 0
     qu a0 efqu
     ofs a0 01 sn 02 hh 24
-    eo a0 01 64 02 ht tlen ht rlen ht ofs
+    eo a0 01 64 02 ht yu1len ht helen ht ofs
     k a0 r32 01 eo ht 16 02
     ofs a0 r32 01 eo ht 20 02
     rv a0 tbase ht ofs
+    00 纯血3 区号：yu0=0 阴(数据) / yu1=1 阳(代码) / he=2 和(只读)
     eq0 a0 k a2 0
-    eq0 a0 1 hz eq0
-    lr eq0 08
-        rv a0 tbase ht ofs
-    09
-    eq0 a0 k a2 2
     eq0 a0 1 hz eq0
     lr eq0 08
         rv a0 bbase ht ofs
     09
+    eq0 a0 k a2 2
+    eq0 a0 1 hz eq0
+    lr eq0 08
+        rv a0 rbase ht ofs
+    09
     eq1 a0 k a2 1
     eq1 a0 1 hz eq1
     lr eq1 08
-        rv a0 rbase ht ofs
+        rv a0 tbase ht ofs
     09
     zz rv
 09
@@ -902,7 +918,7 @@ tt patch1 01 i 02 08
 09
 
 00 ============ 往 text 或 rodata 的偏移 qq2 处写 4 字节 ============
-00   qq2 < tlen 写 text，否则写 rodata（qq2 - tlen）
+00   qq2 < yu1len 写 text，否则写 rodata（qq2 - yu1len）
 
 00 ============ 找符号：名（jbuf 里 16 字节）在符号表里第几项 ============
 
@@ -947,20 +963,11 @@ tt findentry 01 02 08
             fa a0 01 nm 02 ht fk
             fc a0 qry 01 fa 02
             fof a0 01 fi 02 hh 24
-            fof a0 01 64 02 ht tlen ht rlen ht fof
+            fof a0 01 64 02 ht yu1len ht helen ht fof
             fof a0 fof ht fk
             fx2 a0 rdb1 01 fof 02
             tq a0 fc a2 fx2
             lr tq 08
-                putc 01 88 02
-                puti 01 fi 02
-                putc 01 44 02
-                puti 01 fk 02
-                putc 01 44 02
-                puti 01 fc 02
-                putc 01 44 02
-                puti 01 fx2 02
-                putc 01 10 02
                 fok a0 0
                 ls
             09
@@ -978,9 +985,6 @@ tt findentry 01 02 08
     lr fd2 08
         zz 0
     09
-    putc 01 72 02
-    puti 01 fhit 02
-    putc 01 10 02
     efqu a0 0
     fk a0 efind 01 fhit 02
     fa a0 fk
@@ -1031,9 +1035,9 @@ tt main 01 argv 02 08
     r a0 rdfile 01 p 02
     jbuf a0 rdbuf 01 02
     jlen a0 r
-    tlen a0 r64 01 16 02
-    rlen a0 r64 01 24 02
-    blen a0 r64 01 32 02
+    yu1len a0 r64 01 16 02
+    helen a0 r64 01 24 02
+    yu0len a0 r64 01 32 02
     nsym a0 r32 01 40 02
     nrel a0 r32 01 44 02
     arch a0 r32 01 48 02
@@ -1058,11 +1062,8 @@ tt main 01 argv 02 08
             zz 2
         09
         fentry a0 findentry 01 02
-        putc 01 70 02
-        puti 01 fentry 02
-        putc 01 10 02
         elen a0 0
-        tq a0 arch a6 120
+        tq a0 arch a6 c5 x
         lr tq 08
             00 e_entry 指向 trampoline（不是 fn_main）
             00 trampoline 内部自己 call fn_main
@@ -1071,7 +1072,7 @@ tt main 01 argv 02 08
             phx86 01 02
             trampx86 01 02
         09
-        tq a0 arch a6 120
+        tq a0 arch a6 c5 x
         tq a0 1 hz tq
         lr tq 08
             entry a0 0x400078
